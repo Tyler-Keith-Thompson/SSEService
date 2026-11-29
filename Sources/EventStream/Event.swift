@@ -9,10 +9,10 @@ public struct Event: Hashable, Sendable {
     public var type: String
     /// The event's data: its `data:` lines joined with line feeds.
     public var data: String
-    /// The event's ID, from its `id:` field, or `nil` when it has none. A reconnect sends the
-    /// last one in `Last-Event-ID`.
+    /// The last event ID when the event was dispatched, or `nil` when it was empty. It comes from
+    /// the most recent `id:` field, which may belong to an earlier event of the stream.
     public var id: String?
-    /// The reconnection interval from the event's `retry:` field, or `nil` when it has none.
+    /// The reconnection interval from a `retry:` field of this event, or `nil` when it has none.
     public var retry: Duration?
 
     /// An event of the given type, data, ID and reconnection interval.

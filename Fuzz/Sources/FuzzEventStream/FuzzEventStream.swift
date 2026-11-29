@@ -1,6 +1,7 @@
-// Event against a model of its four fields: after every change the event must hold what the model
-// holds; a copy taken earlier must be unaffected by later changes; and the value must equal, with
-// the same hash, one built from the model's fields.
+// The module's two types, each against a model, chosen by the input's first byte. Event against
+// a model of its four fields: after every change the event must hold what the model holds; a copy
+// taken earlier must be unaffected by later changes; and the value must equal, with the same hash,
+// one built from the model's fields. EventStreamParser against ParserModel (ParserModel.swift).
 
 import EventStream
 import FuzzSupport
@@ -18,6 +19,14 @@ enum FuzzEventStream {
     }
 
     static func fuzz(_ input: inout FuzzInput) {
+        if input.int(below: 2) == 0 {
+            fuzzEvent(&input)
+        } else {
+            fuzzParser(&input)
+        }
+    }
+
+    static func fuzzEvent(_ input: inout FuzzInput) {
         var event = Event()
         var type = "message"
         var data = ""

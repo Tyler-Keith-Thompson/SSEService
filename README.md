@@ -40,7 +40,7 @@ print(event.type)  // message
 
 | Module | Holds |
 |---|---|
-| `EventStream` | `Event`: one event of a `text/event-stream` response |
+| `EventStream` | `Event`, one event of a `text/event-stream` response, and `EventStreamParser`, which reads a stream's bytes into events |
 
 ## Development
 
