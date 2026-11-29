@@ -50,6 +50,9 @@ PACKAGES = [
     ("swift-http-types", "https://github.com/apple/swift-http-types", "1.8.0"),
     # The transport (charter D1): streams body parts as they arrive, on swift-nio.
     ("async-http-client", "https://github.com/swift-server/async-http-client", "1.37.1"),
+    # AsyncHTTPClient's own vocabulary (ByteBuffer, HTTPMethod, HTTPHeaders), which the transport
+    # translates to and from; the tests' local HTTP servers run on NIOPosix and NIOHTTP1.
+    ("swift-nio", "https://github.com/apple/swift-nio.git", "2.100.0"),
 ]
 
 # Packages that only Apple platforms build (Objective-C, or wrappers of Apple frameworks), by
@@ -129,7 +132,7 @@ MODULES = [
     # Server-Sent Events
     ("EventStream", "Server-Sent Events", "Event and the text/event-stream parser that produces it.", []),
     # Networking
-    ("Connection", "Networking", "The HTTP transport seam: a request in, the response head and its body's chunks out.", ["swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "async-http-client/AsyncHTTPClient"]),
+    ("Connection", "Networking", "The HTTP transport seam: a request in, the response head and its body's chunks out.", ["swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "async-http-client/AsyncHTTPClient", "swift-nio/NIOCore", "swift-nio/NIOHTTP1"]),
 ]
 
 # Modules only iOS builds: SwiftUI views and what they draw with. Bazel builds them for the
@@ -233,7 +236,7 @@ EXECUTABLES = [
 # holds tests. (name, dependencies)
 TEST_TARGETS = [
     ("EventStreamTests", ["EventStream", TEST_SUPPORT, "swift-property-based/PropertyBased", "swiftprng/Generators", "swiftprng/Sampling"]),
-    ("ConnectionTests", ["Connection", TEST_SUPPORT, "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "swift-property-based/PropertyBased"]),
+    ("ConnectionTests", ["Connection", TEST_SUPPORT, "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "swift-property-based/PropertyBased", "async-http-client/AsyncHTTPClient", "swift-nio/NIOCore", "swift-nio/NIOPosix", "swift-nio/NIOHTTP1"]),
     (f"{PROJECT}Tests", [PROJECT]),
 ]
 

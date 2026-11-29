@@ -24,6 +24,10 @@ swift_library(
         "@swiftpkg_dependencyinjection//:DependencyInjection",
         "@swiftpkg_mockable//:Mockable",
         "@swiftpkg_swift_property_based//:PropertyBased",
+        "@swiftpkg_async_http_client//:AsyncHTTPClient",
+        "@swiftpkg_swift_nio//:NIOCore",
+        "@swiftpkg_swift_nio//:NIOPosix",
+        "@swiftpkg_swift_nio//:NIOHTTP1",
     ],
 )
 

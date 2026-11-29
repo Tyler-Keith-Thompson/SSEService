@@ -1,6 +1,5 @@
-// The transport seam: a Mockable double of HTTPTransport, registered on a factory inside a test
-// container and called through the protocol. Each test is self-contained and declares its own
-// factory; Connection's own `Container` factory arrives with its production conformer.
+// The transport seam: a Mockable double of HTTPTransport, registered on Container.httpTransport
+// inside a test container and called through the protocol. Each test is self-contained.
 
 import Connection
 import DependencyInjection
@@ -12,7 +11,6 @@ import Testing
 struct HTTPTransportTests {
     @Test("A transport resolved from a test container returns the stubbed head and body chunks")
     func resolvesStubbedResponse() async throws {
-        let httpTransport = Factory { MockHTTPTransport() as HTTPTransport }
         let request = HTTPRequest(method: .get, scheme: "https", authority: "example.com", path: "/events")
         let expectedHead = HTTPResponse(status: .ok, headerFields: [.contentType: "text/event-stream"])
         let expectedChunks: [[UInt8]] = [Array("data: a\n".utf8), Array("\n".utf8)]
@@ -25,8 +23,8 @@ struct HTTPTransportTests {
         given(mock).send(.any, body: .any).willReturn(StreamingResponse(head: expectedHead, body: .init(chunks)))
 
         try await withTestContainer {
-            httpTransport.register { mock }
-            let sut = httpTransport()
+            Container.httpTransport.register { mock }
+            let sut = Container.httpTransport()
 
             let actual = try await sut.send(request, body: nil)
 
@@ -42,7 +40,6 @@ struct HTTPTransportTests {
 
     @Test("The request's body reaches the transport as given")
     func passesRequestBody() async throws {
-        let httpTransport = Factory { MockHTTPTransport() as HTTPTransport }
         let request = HTTPRequest(method: .post, scheme: "https", authority: "example.com", path: "/events")
         let expectedBody: [UInt8] = Array("{\"since\":1}".utf8)
         let head = HTTPResponse(status: .ok)
@@ -52,8 +49,8 @@ struct HTTPTransportTests {
         given(mock).send(.any, body: .any).willReturn(StreamingResponse(head: head, body: .init(chunks)))
 
         try await withTestContainer {
-            httpTransport.register { mock }
-            let sut = httpTransport()
+            Container.httpTransport.register { mock }
+            let sut = Container.httpTransport()
 
             _ = try await sut.send(request, body: expectedBody)
 
@@ -63,15 +60,14 @@ struct HTTPTransportTests {
 
     @Test("A transport that can't connect throws connectionFailed to its caller")
     func connectionFailedReachesCaller() async {
-        let httpTransport = Factory { MockHTTPTransport() as HTTPTransport }
         let request = HTTPRequest(method: .get, scheme: "https", authority: "example.com", path: "/events")
         let expected = TransportError.connectionFailed
         let mock = MockHTTPTransport()
         given(mock).send(.any, body: .any).willThrow(expected)
 
         await withTestContainer {
-            httpTransport.register { mock }
-            let sut = httpTransport()
+            Container.httpTransport.register { mock }
+            let sut = Container.httpTransport()
 
             var actual: TransportError?
             do throws(TransportError) {
