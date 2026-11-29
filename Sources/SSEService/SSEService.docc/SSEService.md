@@ -1,10 +1,10 @@
 # ``SSEService``
 
-<One sentence on what the package is.>
+A Server-Sent Events client that delivers each event of a `text/event-stream` response as soon as its bytes arrive.
 
 ## Overview
 
-<A paragraph on the package's shape: its value types, its errors, how its modules divide.>
+``/EventStream`` holds `Event`, a value with one event's type, data, ID and reconnection interval.
 
 `import SSEService` imports every module. Each module also has its own documentation and can be
 imported on its own.
@@ -12,12 +12,12 @@ imported on its own.
 ```swift
 import SSEService
 
-let greeting = try Greeting(name: "Ada").formal().punctuated(with: "!")
-print(greeting.text)  // Good day, Ada!
+let event = Event(data: "hello")
+print(event.type)  // message
 ```
 
 ## Topics
 
 ### Modules
 
-- ``/Greetings``
+- ``/EventStream``

@@ -11,18 +11,18 @@ load("//tools/apple_simulator:device_build_test.bzl", "apple_device_build_test")
 # Tagged `debug-only`: none of these relies on speed, so
 # `--config=release` neither builds nor runs them (.bazelrc).
 swift_library(
-    name = "GreetingsTestsLibrary",
+    name = "EventStreamTestsLibrary",
     testonly = True,
     # Tests are found through metadata the linker would otherwise drop, since nothing
     # references them by name.
     alwayslink = True,
     srcs = glob(["**/*.swift"]),
-    module_name = "GreetingsTests",
+    module_name = "EventStreamTests",
     tags = ["debug-only"],
     # Read by //:package_swift_test, which checks Package.swift against the Bazel graph.
     visibility = ["//:__pkg__"],
     deps = [
-        "//Sources/Greetings",
+        "//Sources/EventStream",
         "//Tests/SSEServiceTestSupport",
         "@swiftpkg_swift_property_based//:PropertyBased",
         "@swiftpkg_swiftprng//:Generators",
@@ -32,39 +32,39 @@ swift_library(
 
 # `bazel test` / `just test`: a standalone executable, fast to start and run in Bazel's sandbox.
 swift_test(
-    name = "GreetingsTests",
+    name = "EventStreamTests",
     size = "small",
     tags = ["debug-only"],
-    deps = [":GreetingsTestsLibrary"],
+    deps = [":EventStreamTestsLibrary"],
 )
 
 # The generated Xcode project: a real .xctest bundle (an MH_BUNDLE), which is what Xcode's test
 # runner loads. `manual` keeps it out of `bazel test //...`; it runs through xcodebuild, so it
 # is only for Xcode. XCTest refuses exit tests in a sandboxed host, hence `no-sandbox`.
 macos_unit_test(
-    name = "GreetingsTestsBundle",
-    bundle_name = "GreetingsTests",
+    name = "EventStreamTestsBundle",
+    bundle_name = "EventStreamTests",
     size = "small",
     minimum_os_version = "15.0",
     tags = ["manual", "no-sandbox"],
     # Visible so `//:xcodeproj` can name it as a top-level target.
     visibility = ["//visibility:public"],
-    deps = [":GreetingsTestsLibrary"],
+    deps = [":EventStreamTestsLibrary"],
 )
 
 # The same tests on watchOS (WATCH_SIMULATOR_TESTS in scripts/modules.py), where the code under
 # `#if os(watchOS)` compiles. watchOS only, so `bazel build //...` builds it through the tests
 # below alone.
 swift_library(
-    name = "GreetingsTestsWatchLibrary",
+    name = "EventStreamTestsWatchLibrary",
     testonly = True,
     alwayslink = True,
     srcs = glob(["**/*.swift"]),
-    module_name = "GreetingsTests",
+    module_name = "EventStreamTests",
     tags = ["debug-only"],
     target_compatible_with = ["@platforms//os:watchos"],
     deps = [
-        "//Sources/Greetings",
+        "//Sources/EventStream",
         "//Tests/SSEServiceTestSupport",
         "@swiftpkg_swift_property_based//:PropertyBased",
         "@swiftpkg_swiftprng//:Generators",
@@ -77,8 +77,8 @@ swift_library(
 # `resources:simulator:1` runs one simulator test at a time (.bazelrc). PRODUCT_MODULE_NAME is the
 # runner's, not the tests': the module a --test_filter's Swift Testing suites are matched against.
 watchos_unit_test(
-    name = "GreetingsTestsWatchSimulator",
-    env = {"PRODUCT_MODULE_NAME": "GreetingsTests"},
+    name = "EventStreamTestsWatchSimulator",
+    env = {"PRODUCT_MODULE_NAME": "EventStreamTests"},
     size = "medium",
     minimum_os_version = "11.0",
     runner = "//tools/watchos:runner",
@@ -93,13 +93,13 @@ watchos_unit_test(
         "@platforms//os:watchos": [],
         "//conditions:default": ["@platforms//:incompatible"],
     }),
-    deps = [":GreetingsTestsWatchLibrary"],
+    deps = [":EventStreamTestsWatchLibrary"],
 )
 
 # The same bundle built and linked for watchOS devices, which no simulator runs: the build is the
 # test.
 apple_device_build_test(
-    name = "GreetingsTestsWatchDevice",
+    name = "EventStreamTestsWatchDevice",
     size = "small",
     platform = "watchos",
     tags = ["debug-only"],
@@ -108,22 +108,22 @@ apple_device_build_test(
         "@platforms//os:macos": [],
         "//conditions:default": ["@platforms//:incompatible"],
     }),
-    targets = [":GreetingsTestsWatchSimulator"],
+    targets = [":EventStreamTestsWatchSimulator"],
 )
 
 # The same tests on tvOS (TVOS_SIMULATOR_TESTS in scripts/modules.py), where the code under
 # `#if os(tvOS)` compiles. tvOS only, so `bazel build //...` builds it through the tests
 # below alone.
 swift_library(
-    name = "GreetingsTestsTVLibrary",
+    name = "EventStreamTestsTVLibrary",
     testonly = True,
     alwayslink = True,
     srcs = glob(["**/*.swift"]),
-    module_name = "GreetingsTests",
+    module_name = "EventStreamTests",
     tags = ["debug-only"],
     target_compatible_with = ["@platforms//os:tvos"],
     deps = [
-        "//Sources/Greetings",
+        "//Sources/EventStream",
         "//Tests/SSEServiceTestSupport",
         "@swiftpkg_swift_property_based//:PropertyBased",
         "@swiftpkg_swiftprng//:Generators",
@@ -136,8 +136,8 @@ swift_library(
 # `resources:simulator:1` runs one simulator test at a time (.bazelrc). PRODUCT_MODULE_NAME is the
 # runner's, not the tests': the module a --test_filter's Swift Testing suites are matched against.
 tvos_unit_test(
-    name = "GreetingsTestsTVSimulator",
-    env = {"PRODUCT_MODULE_NAME": "GreetingsTests"},
+    name = "EventStreamTestsTVSimulator",
+    env = {"PRODUCT_MODULE_NAME": "EventStreamTests"},
     size = "medium",
     minimum_os_version = "18.0",
     runner = "//tools/tvos:runner",
@@ -152,13 +152,13 @@ tvos_unit_test(
         "@platforms//os:tvos": [],
         "//conditions:default": ["@platforms//:incompatible"],
     }),
-    deps = [":GreetingsTestsTVLibrary"],
+    deps = [":EventStreamTestsTVLibrary"],
 )
 
 # The same bundle built and linked for tvOS devices, which no simulator runs: the build is the
 # test.
 apple_device_build_test(
-    name = "GreetingsTestsTVDevice",
+    name = "EventStreamTestsTVDevice",
     size = "small",
     platform = "tvos",
     tags = ["debug-only"],
@@ -167,22 +167,22 @@ apple_device_build_test(
         "@platforms//os:macos": [],
         "//conditions:default": ["@platforms//:incompatible"],
     }),
-    targets = [":GreetingsTestsTVSimulator"],
+    targets = [":EventStreamTestsTVSimulator"],
 )
 
 # The same tests on visionOS (VISIONOS_SIMULATOR_TESTS in scripts/modules.py), where the code under
 # `#if os(visionOS)` compiles. visionOS only, so `bazel build //...` builds it through the tests
 # below alone.
 swift_library(
-    name = "GreetingsTestsVisionLibrary",
+    name = "EventStreamTestsVisionLibrary",
     testonly = True,
     alwayslink = True,
     srcs = glob(["**/*.swift"]),
-    module_name = "GreetingsTests",
+    module_name = "EventStreamTests",
     tags = ["debug-only"],
     target_compatible_with = ["@platforms//os:visionos"],
     deps = [
-        "//Sources/Greetings",
+        "//Sources/EventStream",
         "//Tests/SSEServiceTestSupport",
         "@swiftpkg_swift_property_based//:PropertyBased",
         "@swiftpkg_swiftprng//:Generators",
@@ -195,8 +195,8 @@ swift_library(
 # `resources:simulator:1` runs one simulator test at a time (.bazelrc). PRODUCT_MODULE_NAME is the
 # runner's, not the tests': the module a --test_filter's Swift Testing suites are matched against.
 visionos_unit_test(
-    name = "GreetingsTestsVisionSimulator",
-    env = {"PRODUCT_MODULE_NAME": "GreetingsTests"},
+    name = "EventStreamTestsVisionSimulator",
+    env = {"PRODUCT_MODULE_NAME": "EventStreamTests"},
     size = "medium",
     minimum_os_version = "2.0",
     runner = "//tools/visionos:runner",
@@ -211,13 +211,13 @@ visionos_unit_test(
         "@platforms//os:visionos": [],
         "//conditions:default": ["@platforms//:incompatible"],
     }),
-    deps = [":GreetingsTestsVisionLibrary"],
+    deps = [":EventStreamTestsVisionLibrary"],
 )
 
 # The same bundle built and linked for visionOS devices, which no simulator runs: the build is the
 # test.
 apple_device_build_test(
-    name = "GreetingsTestsVisionDevice",
+    name = "EventStreamTestsVisionDevice",
     size = "small",
     platform = "visionos",
     tags = ["debug-only"],
@@ -226,5 +226,5 @@ apple_device_build_test(
         "@platforms//os:macos": [],
         "//conditions:default": ["@platforms//:incompatible"],
     }),
-    targets = [":GreetingsTestsVisionSimulator"],
+    targets = [":EventStreamTestsVisionSimulator"],
 )

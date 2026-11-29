@@ -5,7 +5,7 @@ module, in their own package so the library never links the fuzzer runtime.
 
 | Target | Checks against |
 |---|---|
-| `FuzzGreetings` | Names from a small alphabet (combining accents, an emoji) and sequences of modifiers: the text written out from the name, register and punctuation after every modifier; an earlier copy unchanged; the checked initializer throwing exactly for an empty name; equality and hashing with a greeting rebuilt from the model |
+| `FuzzEventStream` | Sequences of field changes (strings from a small alphabet with combining accents, an emoji and line feeds; IDs and retries set and cleared): every field matches the model after every change; an earlier copy unchanged; equality and hashing with an event rebuilt from the model |
 
 Each target reads its input as a sequence of small choices (`FuzzInput`): an operation and its
 arguments. Every byte string decodes, and a mutation of one byte changes one choice, so libFuzzer
@@ -16,7 +16,7 @@ explores operation sequences rather than parse errors.
 | Command | Does |
 |---|---|
 | `just fuzz` | Every target for 60 s, all at once, splitting the cores between them |
-| `just fuzz FuzzGreetings -t 600 -j 16` | One target for 10 minutes on 16 workers |
+| `just fuzz FuzzEventStream -t 600 -j 16` | One target for 10 minutes on 16 workers |
 | `just fuzz-regress` | Replays every corpus once (seconds); run after changing a fuzzed module |
 | `just fuzz-repro <target> <crash file>` | Replays a crash and writes a minimized copy beside it |
 

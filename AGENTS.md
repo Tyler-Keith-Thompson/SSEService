@@ -51,7 +51,7 @@ the umbrella module and `swift/Package.swift` from it. Never edit the generated 
 keep the definition holding the project's rows.
 
 - A module name takes a `Module` suffix only when it would otherwise equal its main type's name
-  (`GreetingModule` would hold `Greeting`). No catch-all modules ("Core", "Utilities").
+  (`EventModule` would hold `Event`). No catch-all modules ("Core", "Utilities").
 
 Before a change to the graph, read its how-to in `docs/agents/`:
 
@@ -301,7 +301,7 @@ library with none of that can skip this section.
 ### Errors
 
 - **Everything that can fail throws** a typed, payload-free error from its one spelling
-  (`Greeting(name:)` throws `EmptyName`). There are no second throwing spellings, no nil-returning
+  (`User(name:)` throws `EmptyName`). There are no second throwing spellings, no nil-returning
   variants and no traps that can fire at run time; `try?` gives `nil`. Spellings that trap, each
   with a throwing twin, suit only a benchmarked library whose API runs in its callers' hot loops
   (graphs, collections, numeric kernels), which the project template renders with

@@ -21,7 +21,7 @@ Then add a product to your target, either the umbrella or individual modules:
 .target(name: "MyApp", dependencies: [
     .product(name: "SSEService", package: "SSEService"),
     // or, for example:
-    // .product(name: "Greetings", package: "SSEService"),
+    // .product(name: "EventStream", package: "SSEService"),
 ]),
 ```
 
@@ -32,15 +32,15 @@ Every example here is a test in `Tests/SSEServiceTests`, so it cannot drift from
 ```swift
 import SSEService
 
-let greeting = try Greeting(name: "Ada").formal().punctuated(with: "!")
-print(greeting.text)  // Good day, Ada!
+let event = Event(data: "hello")
+print(event.type)  // message
 ```
 
 ## Modules
 
 | Module | Holds |
 |---|---|
-| `Greetings` | `Greeting`: a greeting composed from a name and modifiers |
+| `EventStream` | `Event`: one event of a `text/event-stream` response |
 
 ## Development
 

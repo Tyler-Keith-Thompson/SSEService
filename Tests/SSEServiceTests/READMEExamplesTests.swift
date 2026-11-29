@@ -6,8 +6,8 @@ import Testing
 @Suite("README examples")
 struct READMEExamplesTests {
     @Test("Usage")
-    func usage() throws {
-        let greeting = try Greeting(name: "Ada").formal().punctuated(with: "!")
-        #expect(greeting.text == "Good day, Ada!")
+    func usage() {
+        let event = Event(data: "hello")
+        #expect(event.type == "message")
     }
 }

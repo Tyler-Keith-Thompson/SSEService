@@ -9,7 +9,7 @@ swift_library(
     srcs = glob(["**/*.swift"]),
     module_name = "SSEService",
     deps = [
-        "//Sources/Greetings",
+        "//Sources/EventStream",
     ],
     visibility = ["//visibility:public"],
 )
@@ -20,7 +20,7 @@ docc_archive(
     module = ":SSEService",
     catalog = glob(["*.docc/**"], allow_empty = True),
     deps = [
-        "//Sources/Greetings:GreetingsDocumentation",
+        "//Sources/EventStream:EventStreamDocumentation",
     ],
     tags = ["manual"],
     visibility = ["//visibility:public"],

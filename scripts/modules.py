@@ -9,7 +9,7 @@ and Bazel cannot drift. Run `just modules` after editing them. `//:package_swift
 Package.swift disagrees with the Bazel graph.
 
 Modules are named after the concept they hold, with a `Module` suffix only where the module
-would otherwise share a name with its main type (`GreetingModule` would hold `Greeting`). No
+would otherwise share a name with its main type (`EventModule` would hold `Event`). No
 catch-all modules ("Core", "Utilities").
 """
 
@@ -77,9 +77,9 @@ SIMULATOR_TESTS = []
 # !os(visionOS)`, as none of those has them. Needs tools/<platform> and tools/apple_simulator, which
 # --watchos, --tvos and --visionos ship. A target in PERFORMANCE_TESTS too takes only its debug
 # tests into the simulator.
-WATCH_SIMULATOR_TESTS = ["GreetingsTests"]
-TVOS_SIMULATOR_TESTS = ["GreetingsTests"]
-VISIONOS_SIMULATOR_TESTS = ["GreetingsTests"]
+WATCH_SIMULATOR_TESTS = ["EventStreamTests"]
+TVOS_SIMULATOR_TESTS = ["EventStreamTests"]
+VISIONOS_SIMULATOR_TESTS = ["EventStreamTests"]
 # Of the test targets in TVOS_SIMULATOR_TESTS and VISIONOS_SIMULATOR_TESTS, those whose tests run
 # inside a host app (tools/<platform>:test_host) rather than hostless: tests of code that needs a
 # running application or a scene (UIApplication.shared, connectedScenes, a window). A hosted run goes
@@ -95,7 +95,7 @@ HOSTED_SIMULATOR_TESTS = []
 # integration test that runs only when a variable is set, such as one naming a database the
 # developer starts. `--test_env` in .bazelrc would hand it to every test instead. SwiftPM passes the
 # whole environment already, so Package.swift is unchanged.
-# {"GreetingsTests": ["TEST_DATABASE_URL"]}
+# {"EventStreamTests": ["TEST_DATABASE_URL"]}
 TEST_ENVIRONMENT = {}
 
 # Swift language features a target compiles with, by name from MODULES or TEST_TARGETS (a test
@@ -108,7 +108,7 @@ TEST_ENVIRONMENT = {}
 # compiles with the feature: a module that uses it in its implementation alone needs nothing in
 # its dependents. A release compiler refuses an experimental feature not marked as available in
 # production, so build with Xcode's toolchain, not only a development snapshot, after adding one.
-# {"Greetings": ["Extern"]}, {"GreetingsTests": ["ExistentialAny"]}
+# {"EventStream": ["Extern"]}, {"EventStreamTests": ["ExistentialAny"]}
 EXPERIMENTAL_FEATURES = {}
 UPCOMING_FEATURES = {}
 
@@ -120,8 +120,8 @@ MOCKING = "mockable/Mockable"
 
 # (name, group, description, dependencies)
 MODULES = [
-    # Example
-    ("Greetings", "Example", "Greeting: a greeting composed from a name and modifiers. Replace with the first real module.", []),
+    # Server-Sent Events
+    ("EventStream", "Server-Sent Events", "Event and the text/event-stream parser that produces it.", []),
 ]
 
 # Modules only iOS builds: SwiftUI views and what they draw with. Bazel builds them for the
@@ -173,8 +173,8 @@ TESTING_MODULES = []
 # Apple's privacy manifest is ("copy", "PrivacyInfo.xcprivacy"), at the bundle's root where Apple
 # reads it: a module holding one must list it. Firmware modules have none: Embedded Swift has no
 # Foundation and no bundles.
-# {"Greetings": [("process", "Data/greetings.json"), ("copy", "PrivacyInfo.xcprivacy")],
-#  "GreetingsTests": [("copy", "Fixtures")], "GreetingsPerformanceTests": [("copy", "Fixtures")]}
+# {"EventStream": [("process", "Data/fields.json"), ("copy", "PrivacyInfo.xcprivacy")],
+#  "EventStreamTests": [("copy", "Fixtures")], "EventStreamPerformanceTests": [("copy", "Fixtures")]}
 RESOURCES = {}
 
 # Swift sources a generator writes at build time: {module or test target: [(name, generator label,
@@ -185,7 +185,7 @@ RESOURCES = {}
 # the generator writes (tools/generated_sources.bzl). The generator gets the inputs' paths as
 # arguments; with no output names it writes the one source to standard output, with them it gets
 # the outputs' paths first, before a `--`.
-# {"Greetings": [("Phrases", "//tools/phrases", ["//Sources/Greetings:phrases.txt"], [])]}
+# {"EventStream": [("Fields", "//tools/fields", ["//Sources/EventStream:fields.txt"], [])]}
 GENERATED_SOURCES = {}
 
 # Compiler plugins holding macros: (name, group, description, dependencies), whose dependencies
@@ -224,7 +224,7 @@ EXECUTABLES = [
 # Test targets. SwiftPM rejects a target with no sources, so list a target only once its directory
 # holds tests. (name, dependencies)
 TEST_TARGETS = [
-    ("GreetingsTests", ["Greetings", TEST_SUPPORT, "swift-property-based/PropertyBased", "swiftprng/Generators", "swiftprng/Sampling"]),
+    ("EventStreamTests", ["EventStream", TEST_SUPPORT, "swift-property-based/PropertyBased", "swiftprng/Generators", "swiftprng/Sampling"]),
     (f"{PROJECT}Tests", [PROJECT]),
 ]
 

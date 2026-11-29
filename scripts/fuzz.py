@@ -7,9 +7,9 @@ toolchain has no libFuzzer runtime, so they are built with a swift.org toolchain
 once).
 
     python3 scripts/fuzz.py run                         # every target, 60 s each, all at once
-    python3 scripts/fuzz.py run FuzzGreetings -t 600
+    python3 scripts/fuzz.py run FuzzEventStream -t 600
     python3 scripts/fuzz.py regress                     # replay every local corpus once
-    python3 scripts/fuzz.py repro FuzzGreetings Fuzz/Crashes/FuzzGreetings/crash-…
+    python3 scripts/fuzz.py repro FuzzEventStream Fuzz/Crashes/FuzzEventStream/crash-…
 
 A run is bounded by time, not by inputs: each target gets `--seconds` of wall time on
 `--jobs` worker processes (libFuzzer's fork mode), with every target running at once. New inputs

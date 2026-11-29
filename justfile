@@ -24,11 +24,11 @@ build:
 test:
     {{BAZEL}} test //...
 
-[doc('Run one test target, e.g. just test-one //Tests/GreetingsTests')]
+[doc('Run one test target, e.g. just test-one //Tests/EventStreamTests')]
 test-one target:
     {{BAZEL}} test {{target}}
 
-[doc('Run tests matching a filter, e.g. just filter Greeting')]
+[doc('Run tests matching a filter, e.g. just filter Event')]
 filter pattern:
     {{BAZEL}} test //... --test_filter={{pattern}}
 
@@ -78,7 +78,7 @@ docs:
     rm -rf {{PROJECT_ROOT}}/.build/docs && mkdir -p {{PROJECT_ROOT}}/.build
     cp -RL {{PROJECT_ROOT}}/bazel-bin/docs {{PROJECT_ROOT}}/.build/docs && chmod -R u+w {{PROJECT_ROOT}}/.build/docs
 
-[doc('Fuzz with libFuzzer, time-boxed (a swift.org toolchain through swiftly; Fuzz/README.md), e.g. just fuzz, or just fuzz FuzzGreetings -t 600')]
+[doc('Fuzz with libFuzzer, time-boxed (a swift.org toolchain through swiftly; Fuzz/README.md), e.g. just fuzz, or just fuzz FuzzEventStream -t 600')]
 fuzz *args="":
     python3 {{PROJECT_ROOT}}/scripts/fuzz.py run {{args}}
 
@@ -86,7 +86,7 @@ fuzz *args="":
 fuzz-regress *args="":
     python3 {{PROJECT_ROOT}}/scripts/fuzz.py regress {{args}}
 
-[doc('Replay and minimize one crash, e.g. just fuzz-repro FuzzGreetings Fuzz/Crashes/FuzzGreetings/crash-…')]
+[doc('Replay and minimize one crash, e.g. just fuzz-repro FuzzEventStream Fuzz/Crashes/FuzzEventStream/crash-…')]
 fuzz-repro target input:
     python3 {{PROJECT_ROOT}}/scripts/fuzz.py repro {{target}} {{input}}
 

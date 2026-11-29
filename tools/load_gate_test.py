@@ -40,16 +40,16 @@ class HeavyTests(unittest.TestCase):
     def test_builds_and_tests_are_heavy(self):
         commands = [
             "bazel test //...",
-            "bazel build //Sources/Greetings",
+            "bazel build //Sources/EventStream",
             "bazel --output_base=/tmp/x test --config=release //...",
-            "perl -e 'alarm 1800; exec @ARGV' bazel test //Tests/GreetingsTests",
+            "perl -e 'alarm 1800; exec @ARGV' bazel test //Tests/EventStreamTests",
             "cd Benchmarks && swift build -c release",
             "swift test --parallel",
             "xcodebuild -scheme App test",
             "docker build -t app .",
             "just test",
-            "just test-one //Tests/GreetingsTests",
-            "just mutate Greetings --all",
+            "just test-one //Tests/EventStreamTests",
+            "just mutate EventStream --all",
             "git status && just spm-test",
             "kanban checks PT-1 -- just test",
         ]

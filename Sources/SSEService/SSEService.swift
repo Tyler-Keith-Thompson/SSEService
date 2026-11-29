@@ -2,4 +2,4 @@
 //
 // Umbrella: `import SSEService` imports every module.
 
-@_exported import Greetings
+@_exported import EventStream

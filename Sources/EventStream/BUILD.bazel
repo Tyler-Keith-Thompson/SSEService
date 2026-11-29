@@ -3,18 +3,18 @@
 load("//tools:docc.bzl", "docc_archive")
 load("//tools:swift_rules.bzl", "swift_library")
 
-# Greeting: a greeting composed from a name and modifiers. Replace with the first real module.
+# Event and the text/event-stream parser that produces it.
 swift_library(
-    name = "Greetings",
+    name = "EventStream",
     srcs = glob(["**/*.swift"]),
-    module_name = "Greetings",
+    module_name = "EventStream",
     visibility = ["//visibility:public"],
 )
 
 # The module's DocC archive, merged into //:docs. `manual` keeps it out of `bazel build //...`.
 docc_archive(
-    name = "GreetingsDocumentation",
-    module = ":Greetings",
+    name = "EventStreamDocumentation",
+    module = ":EventStream",
     catalog = glob(["*.docc/**"], allow_empty = True),
     tags = ["manual"],
     visibility = ["//visibility:public"],

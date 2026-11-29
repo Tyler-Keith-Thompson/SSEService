@@ -13,7 +13,7 @@ let bazelFiles = ["BUILD.bazel"]
 // the type checker.
 let products: [Product] = [
     .library(name: "SSEService", targets: ["SSEService"]),
-    .library(name: "Greetings", targets: ["Greetings"]),
+    .library(name: "EventStream", targets: ["EventStream"]),
 ]
 
 let dependencies: [Package.Dependency] = [
@@ -22,16 +22,16 @@ let dependencies: [Package.Dependency] = [
 ]
 
 let targets: [Target] = [
-    // Example
-    .target(name: "Greetings", exclude: bazelFiles),
+    // Server-Sent Events
+    .target(name: "EventStream", exclude: bazelFiles),
 
     // Umbrella: `import SSEService` imports every module.
-    .target(name: "SSEService", dependencies: ["Greetings"], exclude: bazelFiles),
+    .target(name: "SSEService", dependencies: ["EventStream"], exclude: bazelFiles),
 
     // Shared fixtures (data only) for every test target.
     .target(name: "SSEServiceTestSupport", path: "Tests/SSEServiceTestSupport", exclude: bazelFiles),
 
-    .testTarget(name: "GreetingsTests", dependencies: ["Greetings", "SSEServiceTestSupport", .product(name: "PropertyBased", package: "swift-property-based"), .product(name: "Generators", package: "swiftprng"), .product(name: "Sampling", package: "swiftprng")], exclude: bazelFiles),
+    .testTarget(name: "EventStreamTests", dependencies: ["EventStream", "SSEServiceTestSupport", .product(name: "PropertyBased", package: "swift-property-based"), .product(name: "Generators", package: "swiftprng"), .product(name: "Sampling", package: "swiftprng")], exclude: bazelFiles),
     .testTarget(name: "SSEServiceTests", dependencies: ["SSEService"], exclude: bazelFiles),
 ]
 
