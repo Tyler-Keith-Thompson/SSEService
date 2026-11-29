@@ -38,7 +38,9 @@ struct ParserModel {
         var events: [Event] = []
         var type = ""
         var data = ""
-        var idBuffer = ""
+        // A stream's last event ID buffer starts at the source's last event ID, as a browser's
+        // reconnect does, so the model is reused across streams like the parser.
+        var idBuffer = lastEventID
         var retry: Duration?
         for line in lines {
             if line.isEmpty {

@@ -7,10 +7,17 @@ import EventStream
 /// it, pass it on and compose operators over it before anything connects. Each iterator sends the
 /// request again.
 ///
-/// It ends when the response's body ends, discarding an event the end cut off. It ends the same
-/// way, without an error, when the iterating task is cancelled, as no caller has a failure to
-/// handle there. Anything else that stops it throws an ``EventSourceError``: a response that isn't
-/// an event stream, or a connection that fails.
+/// When the response's body ends, or the connection drops, the event the end cut off is discarded
+/// and the sequence reconnects, as an event source does: it waits as its
+/// ``ReconnectionStrategy`` says (by default the server's `retry:` time, else 3 seconds), then sends
+/// the request again with the last event ID in `Last-Event-ID`, and goes on with the new
+/// response's events. ``reconnecting(with:)`` picks another strategy; ``ReconnectionStrategy/never``
+/// ends the sequence with its first body.
+///
+/// It ends without an error when the iterating task is cancelled, as no caller has a failure to
+/// handle there, and when its strategy stops after a body that ended. Anything else that stops it
+/// throws an ``EventSourceError``: a response that isn't an event stream or a request that can't
+/// be sent, at once, and a connection that fails once the strategy stops reconnecting.
 ///
 /// ```swift
 /// for try await event in eventSource.get(url) {
@@ -24,16 +31,23 @@ public struct EventSourceSequence: AsyncSequence, Sendable {
     public typealias Element = Event
     public typealias Failure = EventSourceError
 
-    // An existential rather than a generic parameter, so EventSource returns one concrete type that
-    // Mockable can stub. Its cost is a dynamic call per event.
-    private let base: any AsyncSequence<Event, EventSourceError> & Sendable
+    /// Where the events come from: an event source's connection, whose reconnection strategy can
+    /// change, or a caller's own events.
+    private enum Source: Sendable {
+        case connection(EventSourceConnection)
+        // An existential rather than a generic parameter, so EventSource returns one concrete type
+        // that Mockable can stub. Its cost is a dynamic call per event.
+        case events(any AsyncSequence<Event, EventSourceError> & Sendable)
+    }
+
+    private let source: Source
 
     /// Creates a sequence from events that may fail.
     ///
     /// - Parameter base: The events, in the order they arrive.
     /// - Complexity: O(1).
     public init(_ base: some AsyncSequence<Event, EventSourceError> & Sendable) {
-        self.base = base
+        source = .events(base)
     }
 
     /// Creates a sequence from events that can't fail, such as an `AsyncStream`.
@@ -41,11 +55,42 @@ public struct EventSourceSequence: AsyncSequence, Sendable {
     /// - Parameter base: The events, in the order they arrive.
     /// - Complexity: O(1).
     public init(_ base: some AsyncSequence<Event, Never> & Sendable) {
-        self.base = Infallible(base: base)
+        source = .events(Infallible(base: base))
+    }
+
+    /// Creates the sequence of an event source's connection.
+    init(connection: EventSourceConnection) {
+        source = .connection(connection)
+    }
+
+    /// The same events, reconnecting as another strategy says when the body ends or the connection
+    /// drops.
+    ///
+    /// ```swift
+    /// let reply = eventSource.post(url, body: prompt).reconnecting(with: .never)
+    /// ```
+    ///
+    /// A sequence made from events of your own doesn't connect, so it comes back unchanged.
+    ///
+    /// - Parameter strategy: How long to wait before each reconnect, and when to stop.
+    /// - Returns: The sequence, with `strategy` in place of its own.
+    /// - Complexity: O(1).
+    public func reconnecting(with strategy: some ReconnectionStrategy) -> EventSourceSequence {
+        switch source {
+        case .connection(let connection):
+            EventSourceSequence(connection: connection.reconnecting(with: strategy))
+        case .events:
+            self
+        }
     }
 
     public func makeAsyncIterator() -> AsyncIterator {
-        AsyncIterator(base: base.makeAsyncIterator())
+        switch source {
+        case .connection(let connection):
+            AsyncIterator(base: connection.makeAsyncIterator())
+        case .events(let events):
+            AsyncIterator(base: events.makeAsyncIterator())
+        }
     }
 
     /// The iterator of an ``EventSourceSequence``.
@@ -63,8 +108,8 @@ public struct EventSourceSequence: AsyncSequence, Sendable {
         ///
         /// - Parameter actor: The actor to run the base's `next(isolation:)` on.
         /// - Returns: The next event, or `nil` when the stream has ended or the task was cancelled.
-        /// - Throws: ``EventSourceError`` when the response isn't an event stream or the connection
-        ///   fails.
+        /// - Throws: ``EventSourceError`` when the response isn't an event stream, the request
+        ///   can't be sent, or the connection fails and the strategy stops reconnecting.
         public mutating func next(isolation actor: isolated (any Actor)? = #isolation) async throws(EventSourceError) -> Event? {
             try await base.next(isolation: actor)
         }
@@ -72,8 +117,8 @@ public struct EventSourceSequence: AsyncSequence, Sendable {
         /// The next event, as soon as the bytes that complete it arrive.
         ///
         /// - Returns: The next event, or `nil` when the stream has ended or the task was cancelled.
-        /// - Throws: ``EventSourceError`` when the response isn't an event stream or the connection
-        ///   fails.
+        /// - Throws: ``EventSourceError`` when the response isn't an event stream, the request
+        ///   can't be sent, or the connection fails and the strategy stops reconnecting.
         public mutating func next() async throws(EventSourceError) -> Event? {
             try await next(isolation: nil)
         }

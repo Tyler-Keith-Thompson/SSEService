@@ -3,7 +3,7 @@
 // enum. Throwing TransportError and this type side by side isn't possible under typed throws. The
 // transport's `cancelled` has no mirror: cancellation ends the sequence instead (see
 // EventSourceSequence).
-/// Why an ``EventSourceSequence`` ended before its stream did.
+/// Why an ``EventSourceSequence`` ended.
 public enum EventSourceError: Error {
     /// The response's status isn't 200 OK. The stream isn't retried.
     case unexpectedStatus
@@ -11,16 +11,19 @@ public enum EventSourceError: Error {
     /// stream isn't retried.
     case unexpectedContentType
     /// The connection to the server couldn't be opened, or closed before the response was complete.
+    /// The event source reconnects, and throws it only once its strategy stops.
     case connectionFailed
     /// Opening the connection, its TLS or proxy handshake, or a read or write on it took longer
-    /// than the transport allows.
+    /// than the transport allows. The event source reconnects, and throws it only once its strategy
+    /// stops.
     case timedOut
     /// The request can't be sent: its scheme isn't `http` or `https`, it has no authority, or its
-    /// URL or header fields aren't valid.
+    /// URL or header fields aren't valid. The stream isn't retried.
     case invalidRequest
     /// The server redirected the request more times than the transport follows, or back to a URL it
-    /// had already visited.
+    /// had already visited. The stream isn't retried.
     case tooManyRedirects
-    /// The server's response isn't valid HTTP.
+    /// The server's response isn't valid HTTP. The event source reconnects, and throws it only once
+    /// its strategy stops.
     case invalidResponse
 }

@@ -188,11 +188,11 @@ struct EventStreamParserChunkTests {
         #expect(actual == expected)
     }
 
-    @Test("Finishing discards the line and event in progress but keeps the last event ID and reconnection time")
+    @Test("Finishing discards the line and event in progress but keeps the last event ID, which the next stream starts from, and the reconnection time")
     func finishDiscardsBlock() {
         let first = Array("id: 1\nretry: 5\ndata: a\n\nid: 2\ndata: b\n".utf8)
-        let second = Array("\n".utf8)
-        let expected: [Event] = []
+        let second = Array("\ndata: c\n\n".utf8)
+        let expected = [Event(data: "c", id: "1")]
         let expectedLastEventID = "1"
         let expectedReconnectionTime: Duration = .milliseconds(5)
         var sut = EventStreamParser()

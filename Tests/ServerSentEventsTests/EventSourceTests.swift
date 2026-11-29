@@ -1,7 +1,10 @@
 // The production EventSource, resolved from Container.eventSource with useProduction(), over a
-// Mockable HTTPTransport registered in each test's container. Each test is self-contained. No test
-// sleeps: an AsyncStream's continuation hands the body exactly the chunks a test yields.
+// Mockable HTTPTransport and a TestClock registered in each test's container. Each test is
+// self-contained. No test sleeps: an AsyncStream's continuation hands the body exactly the chunks a
+// test yields. Tests that read a body to its end reconnect `.never`, so the end ends the sequence;
+// EventSourceReconnectionTests covers what happens otherwise.
 
+import Clocks
 import Connection
 import DependencyInjection
 import EventStream
@@ -34,11 +37,12 @@ struct EventSourceTests {
 
         try await withTestContainer {
             Container.httpTransport.register { mock }
+            Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
             let sut = Container.eventSource()
 
             var actual: [Event] = []
-            for try await event in sut.events(for: request, body: nil) {
+            for try await event in sut.events(for: request, body: nil).reconnecting(with: .never) {
                 actual.append(event)
             }
 
@@ -57,6 +61,7 @@ struct EventSourceTests {
 
         try await withTestContainer {
             Container.httpTransport.register { mock }
+            Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
             let sut = Container.eventSource()
             var iterator = sut.events(for: request, body: nil).makeAsyncIterator()
@@ -83,6 +88,7 @@ struct EventSourceTests {
 
         await withTestContainer {
             Container.httpTransport.register { mock }
+            Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
             let sut = Container.eventSource()
 
@@ -119,6 +125,7 @@ struct EventSourceTests {
 
         await withTestContainer {
             Container.httpTransport.register { mock }
+            Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
             let sut = Container.eventSource()
 
@@ -150,6 +157,7 @@ struct EventSourceTests {
 
         await withTestContainer {
             Container.httpTransport.register { mock }
+            Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
             let sut = Container.eventSource()
 
@@ -181,11 +189,12 @@ struct EventSourceTests {
 
         try await withTestContainer {
             Container.httpTransport.register { mock }
+            Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
             let sut = Container.eventSource()
 
             var actual: [Event] = []
-            for try await event in sut.events(for: request, body: nil) {
+            for try await event in sut.events(for: request, body: nil).reconnecting(with: .never) {
                 actual.append(event)
             }
 
@@ -217,10 +226,11 @@ struct EventSourceTests {
 
         try await withTestContainer {
             Container.httpTransport.register { mock }
+            Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
             let sut = Container.eventSource()
 
-            for try await _ in sut.events(for: request, body: nil) {}
+            for try await _ in sut.events(for: request, body: nil).reconnecting(with: .never) {}
 
             verify(mock).send(.matching(asksForEventStream), body: .value(nil)).called(.once)
         }
@@ -241,10 +251,11 @@ struct EventSourceTests {
 
         try await withTestContainer {
             Container.httpTransport.register { mock }
+            Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
             let sut = Container.eventSource()
 
-            for try await _ in sut.post(url, body: expectedBody) {}
+            for try await _ in sut.post(url, body: expectedBody).reconnecting(with: .never) {}
 
             verify(mock).send(.matching(isPost), body: .value(expectedBody)).called(.once)
         }
@@ -280,8 +291,9 @@ struct EventSourceTests {
 
         try await withTestContainer {
             Container.httpTransport.register { mock }
+            Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
-            let sut = try #require(shortcut(of: Container.eventSource()))
+            let sut = try #require(shortcut(of: Container.eventSource())).reconnecting(with: .never)
 
             for try await _ in sut {}
 
@@ -300,8 +312,9 @@ struct EventSourceTests {
 
         try await withTestContainer {
             Container.httpTransport.register { mock }
+            Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
-            let sut = Container.eventSource().events(for: request, body: nil)
+            let sut = Container.eventSource().events(for: request, body: nil).reconnecting(with: .never)
             var iterator = sut.makeAsyncIterator()
 
             verify(mock).send(.any, body: .any).called(.never)
@@ -327,8 +340,9 @@ struct EventSourceTests {
 
         try await withTestContainer {
             Container.httpTransport.register { mock }
+            Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
-            let sut = Container.eventSource().events(for: request, body: nil)
+            let sut = Container.eventSource().events(for: request, body: nil).reconnecting(with: .never)
 
             var first: [Event] = []
             for try await event in sut {
@@ -345,7 +359,7 @@ struct EventSourceTests {
         }
     }
 
-    @Test("A body that ends cleanly ends the sequence, discarding the event it cut off")
+    @Test("Reconnecting never, a body that ends cleanly ends the sequence, discarding the event it cut off")
     func cleanEndEndsSequence() async throws {
         let request = HTTPRequest(method: .get, scheme: "https", authority: "example.com", path: "/events")
         let head = HTTPResponse(status: .ok, headerFields: [.contentType: "text/event-stream"])
@@ -358,9 +372,10 @@ struct EventSourceTests {
 
         try await withTestContainer {
             Container.httpTransport.register { mock }
+            Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
             let sut = Container.eventSource()
-            var iterator = sut.events(for: request, body: nil).makeAsyncIterator()
+            var iterator = sut.events(for: request, body: nil).reconnecting(with: .never).makeAsyncIterator()
 
             var actual: [Event] = []
             while let event = try await iterator.next() {
@@ -375,7 +390,7 @@ struct EventSourceTests {
     }
 
     @Test(
-        "A transport that fails to send surfaces as the matching EventSourceError",
+        "Reconnecting never, a transport that fails to send surfaces as the matching EventSourceError",
         arguments: zip(
             [TransportError.connectionFailed, .timedOut, .invalidRequest, .tooManyRedirects, .invalidResponse],
             [EventSourceError.connectionFailed, .timedOut, .invalidRequest, .tooManyRedirects, .invalidResponse]
@@ -388,12 +403,13 @@ struct EventSourceTests {
 
         await withTestContainer {
             Container.httpTransport.register { mock }
+            Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
             let sut = Container.eventSource()
 
             var actual: EventSourceError?
             do throws(EventSourceError) {
-                for try await _ in sut.events(for: request, body: nil) {}
+                for try await _ in sut.events(for: request, body: nil).reconnecting(with: .never) {}
             } catch {
                 actual = error
             }
@@ -403,7 +419,7 @@ struct EventSourceTests {
         }
     }
 
-    @Test("A body that fails partway delivers the events before it, then throws the matching EventSourceError")
+    @Test("Reconnecting never, a body that fails partway delivers the events before it, then throws the matching EventSourceError")
     func bodyFailureSurfaces() async {
         // A body whose Failure is TransportError, which AsyncThrowingStream's `any Error` can't
         // show: one chunk, then timedOut.
@@ -436,13 +452,14 @@ struct EventSourceTests {
 
         await withTestContainer {
             Container.httpTransport.register { mock }
+            Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
             let sut = Container.eventSource()
 
             var actualEvents: [Event] = []
             var actual: EventSourceError?
             do throws(EventSourceError) {
-                for try await event in sut.events(for: request, body: nil) {
+                for try await event in sut.events(for: request, body: nil).reconnecting(with: .never) {
                     actualEvents.append(event)
                 }
             } catch {
@@ -462,6 +479,7 @@ struct EventSourceTests {
 
         try await withTestContainer {
             Container.httpTransport.register { mock }
+            Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
             let sut = Container.eventSource()
             var iterator = sut.events(for: request, body: nil).makeAsyncIterator()
@@ -504,6 +522,7 @@ struct EventSourceTests {
 
         try await withTestContainer {
             Container.httpTransport.register { mock }
+            Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
             let sut = Container.eventSource()
 
@@ -529,6 +548,7 @@ struct EventSourceTests {
 
         try await withTestContainer {
             Container.httpTransport.register { mock }
+            Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
             let sut = Container.eventSource().events(for: request, body: nil)
             let task = Task {
@@ -562,6 +582,7 @@ struct EventSourceTests {
 
         try await withTestContainer {
             Container.httpTransport.register { mock }
+            Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
             let sut = Container.eventSource().events(for: request, body: nil)
             let task = Task {

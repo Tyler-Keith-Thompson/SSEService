@@ -26,6 +26,7 @@ let dependencies: [Package.Dependency] = [
     .package(url: "https://github.com/apple/swift-http-types", from: "1.8.0"),
     .package(url: "https://github.com/swift-server/async-http-client", from: "1.37.1"),
     .package(url: "https://github.com/apple/swift-nio.git", from: "2.100.0"),
+    .package(url: "https://github.com/pointfreeco/swift-clocks", from: "1.1.1"),
 ]
 
 let targets: [Target] = [
@@ -34,7 +35,7 @@ let targets: [Target] = [
     // Networking
     .target(name: "Connection", dependencies: [.product(name: "HTTPTypes", package: "swift-http-types"), .product(name: "DependencyInjection", package: "dependencyinjection"), .product(name: "Mockable", package: "mockable"), .product(name: "AsyncHTTPClient", package: "async-http-client"), .product(name: "NIOCore", package: "swift-nio"), .product(name: "NIOHTTP1", package: "swift-nio")], exclude: bazelFiles, swiftSettings: [.define("MOCKING", .when(configuration: .debug))]),
     // Server-Sent Events
-    .target(name: "ServerSentEvents", dependencies: ["EventStream", "Connection", .product(name: "HTTPTypes", package: "swift-http-types"), .product(name: "DependencyInjection", package: "dependencyinjection"), .product(name: "Mockable", package: "mockable")], exclude: bazelFiles, swiftSettings: [.define("MOCKING", .when(configuration: .debug))]),
+    .target(name: "ServerSentEvents", dependencies: ["EventStream", "Connection", .product(name: "HTTPTypes", package: "swift-http-types"), .product(name: "DependencyInjection", package: "dependencyinjection"), .product(name: "Mockable", package: "mockable"), .product(name: "Clocks", package: "swift-clocks"), .product(name: "Sampling", package: "swiftprng")], exclude: bazelFiles, swiftSettings: [.define("MOCKING", .when(configuration: .debug))]),
 
     // Umbrella: `import SSEService` imports every module.
     .target(name: "SSEService", dependencies: ["EventStream", "Connection", "ServerSentEvents"], exclude: bazelFiles),
@@ -44,7 +45,7 @@ let targets: [Target] = [
 
     .testTarget(name: "EventStreamTests", dependencies: ["EventStream", "SSEServiceTestSupport", .product(name: "PropertyBased", package: "swift-property-based"), .product(name: "Generators", package: "swiftprng"), .product(name: "Sampling", package: "swiftprng")], exclude: bazelFiles),
     .testTarget(name: "ConnectionTests", dependencies: ["Connection", "SSEServiceTestSupport", .product(name: "HTTPTypes", package: "swift-http-types"), .product(name: "DependencyInjection", package: "dependencyinjection"), .product(name: "Mockable", package: "mockable"), .product(name: "PropertyBased", package: "swift-property-based"), .product(name: "AsyncHTTPClient", package: "async-http-client"), .product(name: "NIOCore", package: "swift-nio"), .product(name: "NIOPosix", package: "swift-nio"), .product(name: "NIOHTTP1", package: "swift-nio")], exclude: bazelFiles),
-    .testTarget(name: "ServerSentEventsTests", dependencies: ["ServerSentEvents", "EventStream", "Connection", "SSEServiceTestSupport", .product(name: "HTTPTypes", package: "swift-http-types"), .product(name: "DependencyInjection", package: "dependencyinjection"), .product(name: "Mockable", package: "mockable"), .product(name: "PropertyBased", package: "swift-property-based")], exclude: bazelFiles),
+    .testTarget(name: "ServerSentEventsTests", dependencies: ["ServerSentEvents", "EventStream", "Connection", "SSEServiceTestSupport", .product(name: "HTTPTypes", package: "swift-http-types"), .product(name: "DependencyInjection", package: "dependencyinjection"), .product(name: "Mockable", package: "mockable"), .product(name: "PropertyBased", package: "swift-property-based"), .product(name: "Generators", package: "swiftprng"), .product(name: "Clocks", package: "swift-clocks")], exclude: bazelFiles),
     .testTarget(name: "SSEServiceTests", dependencies: ["SSEService"], exclude: bazelFiles),
 ]
 

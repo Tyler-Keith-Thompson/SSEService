@@ -26,6 +26,8 @@ swift_library(
         "@swiftpkg_dependencyinjection//:DependencyInjection",
         "@swiftpkg_mockable//:Mockable",
         "@swiftpkg_swift_property_based//:PropertyBased",
+        "@swiftpkg_swiftprng//:Generators",
+        "@swiftpkg_swift_clocks//:Clocks",
     ],
 )
 

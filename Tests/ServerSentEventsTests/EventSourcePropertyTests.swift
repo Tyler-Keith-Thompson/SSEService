@@ -2,6 +2,7 @@
 // serializer in the test and split into random chunks, come out of the production EventSource as
 // the same events. Each test is self-contained; see EventSourceTests.swift.
 
+import Clocks
 import Connection
 import DependencyInjection
 import EventStream
@@ -69,12 +70,13 @@ struct EventSourcePropertyTests {
 
             await withTestContainer {
                 Container.httpTransport.register { mock }
+                Container.eventSourceClock.register { AnyClock(TestClock()) }
                 Container.eventSource.useProduction()
                 let sut = Container.eventSource()
 
                 var actual: [Event] = []
                 do throws(EventSourceError) {
-                    for try await event in sut.events(for: request, body: nil) {
+                    for try await event in sut.events(for: request, body: nil).reconnecting(with: .never) {
                         actual.append(event)
                     }
                 } catch {

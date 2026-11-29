@@ -28,14 +28,21 @@ public struct EventStreamParser: Hashable, Sendable {
     /// mark seen so far.
     private var line: [UInt8] = []
     /// The event being built since the last blank line.
-    private var block = Block(lastEventID: "")
+    private var block: Block
     /// Whether the last line ended at a CR, so a LF that starts the next chunk belongs to it.
     private var skipsLineFeed = false
     /// Whether the stream's first bytes may still be a byte order mark.
     private var isAtStreamStart = true
 
-    /// A parser with no last event ID and no reconnection time.
-    public init() {}
+    /// A parser with a last event ID to start from and no reconnection time.
+    ///
+    /// - Parameter lastEventID: The last event ID before the first stream, such as one an earlier
+    ///   connection saved, which events without an `id:` field carry until a stream sets another.
+    ///   Empty by default, for none.
+    public init(lastEventID: String = "") {
+        self.lastEventID = lastEventID
+        block = Block(lastEventID: lastEventID)
+    }
 
     /// Reads the next chunk of the stream, returning the events it completes, in order.
     ///
@@ -82,13 +89,15 @@ public struct EventStreamParser: Hashable, Sendable {
     /// Ends the stream: discards the line not yet ended and the event not yet dispatched, so the
     /// next chunk starts a new stream.
     ///
-    /// ``lastEventID`` and ``reconnectionTime`` keep their values; the new stream's buffers start
-    /// empty.
+    /// ``lastEventID`` and ``reconnectionTime`` keep their values. The new stream's event type and
+    /// data buffers start empty, and its last event ID buffer starts at ``lastEventID``, as a
+    /// browser's event source does when it reconnects: an event without an `id:` field in the new
+    /// stream carries the ID the last stream ended with.
     ///
     /// - Complexity: O(1).
     public mutating func finish() {
         line.removeAll(keepingCapacity: true)
-        block = Block(lastEventID: "")
+        block = Block(lastEventID: lastEventID)
         skipsLineFeed = false
         isAtStreamStart = true
     }

@@ -1,24 +1,37 @@
+import Clocks
 import Connection
 import EventStream
 import Foundation
 import HTTPTypes
 
-/// The events of one request's response, read from the transport as an event source reads its
+/// The events of one request's responses, read from the transport as an event source reads its
 /// connection: the request is sent at the first `next()`, the response is checked, and its body's
-/// chunks go through an ``EventStreamParser`` as they arrive.
+/// chunks go through an ``EventStreamParser`` as they arrive. When the body ends or the connection
+/// drops, it waits as its ``ReconnectionStrategy`` says and sends the request again, with the last
+/// event ID in `Last-Event-ID`.
 struct EventSourceConnection: AsyncSequence, Sendable {
     typealias Element = Event
     typealias Failure = EventSourceError
 
     let transport: any HTTPTransport
-    /// The request as sent, with the event stream's `Accept` and `Cache-Control` fields.
+    /// The clock the waits between connections run on.
+    let clock: AnyClock<Duration>
+    /// The request as given, with the event stream's `Accept` and `Cache-Control` fields.
     let request: HTTPRequest
     let body: [UInt8]?
+    let strategy: any ReconnectionStrategy
 
-    init(transport: any HTTPTransport, request: HTTPRequest, body: [UInt8]?) {
+    init(transport: any HTTPTransport, clock: AnyClock<Duration>, request: HTTPRequest, body: [UInt8]?, strategy: any ReconnectionStrategy = .reconnectionTime) {
         self.transport = transport
+        self.clock = clock
         self.request = request.askingForEventStream
         self.body = body
+        self.strategy = strategy
+    }
+
+    /// The same connection, reconnecting as another strategy says.
+    func reconnecting(with strategy: some ReconnectionStrategy) -> EventSourceConnection {
+        EventSourceConnection(transport: transport, clock: clock, request: request, body: body, strategy: strategy)
     }
 
     func makeAsyncIterator() -> AsyncIterator {
@@ -29,24 +42,35 @@ struct EventSourceConnection: AsyncSequence, Sendable {
         typealias Element = Event
         typealias Failure = EventSourceError
 
-        /// Where the connection is: not yet sent, reading the body, or done.
+        /// Where the connection is: about to send, reading the body, waiting to reconnect, or done.
         private enum State {
             case connecting
             case open(StreamingResponse.Body.AsyncIterator)
+            case waiting(Duration)
             case closed
         }
 
         private let connection: EventSourceConnection
         private var state = State.connecting
         // The parser lives in the iterator rather than per response, so the last event ID and the
-        // reconnection time it holds can outlast one connection.
-        private var parser = EventStreamParser()
+        // reconnection time it holds outlast each connection.
+        private var parser: EventStreamParser
+        // A copy per iterator, so a strategy's state (a generator's) isn't shared between
+        // iterations.
+        private var strategy: any ReconnectionStrategy
+        /// How many reconnects have been tried since a stream last delivered bytes, or since the
+        /// first connection, if none has.
+        private var attempts = 0
         /// The events of the last chunk not yet returned. One chunk can complete several events,
         /// and each `next()` returns one.
         private var pending = [Event]().makeIterator()
 
         fileprivate init(connection: EventSourceConnection) {
             self.connection = connection
+            // Starting from the caller's own `Last-Event-ID`, a stream resumed from a saved ID
+            // keeps resuming from it until the server sends another.
+            parser = EventStreamParser(lastEventID: connection.request.headerFields[.lastEventID] ?? "")
+            strategy = connection.strategy
         }
 
         mutating func next(isolation actor: isolated (any Actor)?) async throws(EventSourceError) -> Event? {
@@ -57,13 +81,23 @@ struct EventSourceConnection: AsyncSequence, Sendable {
                 switch state {
                 case .closed:
                     return nil
+                case .waiting(let delay):
+                    do {
+                        try await connection.clock.sleep(for: delay)
+                    } catch {
+                        // A clock's sleep throws only when the task is cancelled, which ends the
+                        // stream without an error.
+                        close()
+                        return nil
+                    }
+                    state = .connecting
                 case .connecting:
                     let body: StreamingResponse.Body.AsyncIterator?
                     do throws(EventSourceError) {
-                        body = try await connection.open()
+                        body = try await connection.open(lastEventID: parser.lastEventID)
                     } catch {
-                        close()
-                        throw error
+                        try reconnect(after: error)
+                        continue
                     }
                     guard let body else {
                         close()
@@ -75,12 +109,21 @@ struct EventSourceConnection: AsyncSequence, Sendable {
                     do throws(TransportError) {
                         chunk = try await body.next(isolation: actor)
                     } catch {
-                        try close(after: error)
-                        return nil
+                        guard let error = EventSourceError(error) else {
+                            close()
+                            return nil
+                        }
+                        try reconnect(after: error)
+                        continue
                     }
                     guard let chunk else {
-                        close()
-                        return nil
+                        try reconnect(after: nil)
+                        continue
+                    }
+                    // Reset on the body's bytes rather than the 200 head: a server or proxy that
+                    // accepts and closes at once would otherwise keep every reconnect at attempt 1.
+                    if !chunk.isEmpty {
+                        attempts = 0
                     }
                     state = .open(body)
                     pending = parser.parse(chunk).makeIterator()
@@ -92,37 +135,53 @@ struct EventSourceConnection: AsyncSequence, Sendable {
             try await next(isolation: nil)
         }
 
+        /// Ends the connection, discarding the event in progress, and waits to reconnect as the
+        /// strategy says, or ends the stream when it says to stop or the error isn't one that may
+        /// pass.
+        ///
+        /// - Parameter error: Why the connection ended, or `nil` when its body ended.
+        /// - Throws: `error`, when the stream ends because of it.
+        private mutating func reconnect(after error: EventSourceError?) throws(EventSourceError) {
+            parser.finish()
+            if let error, !error.isTransient {
+                close()
+                throw error
+            }
+            // Saturating, so a stream that fails for ever never traps on a 32-bit `Int`.
+            attempts = attempts == .max ? .max : attempts + 1
+            guard let delay = strategy.delay(forAttempt: attempts, reconnectionTime: parser.reconnectionTime) else {
+                close()
+                if let error {
+                    throw error
+                }
+                return
+            }
+            state = .waiting(delay)
+        }
+
         /// Ends the stream: nothing more is read, and the event in progress is discarded.
         private mutating func close() {
             state = .closed
             parser.finish()
         }
-
-        /// Ends the stream after a transport failure, throwing its ``EventSourceError``, or nothing
-        /// when the failure is cancellation.
-        private mutating func close(after error: TransportError) throws(EventSourceError) {
-            close()
-            if let error = EventSourceError(error) {
-                throw error
-            }
-        }
     }
 }
 
 extension EventSourceConnection {
-    /// Sends the request and returns the body of a response that is an event stream, or `nil`
-    /// when the task is cancelled first.
+    /// Sends the request, with a last event ID, and returns the body of a response that is an event
+    /// stream, or `nil` when the task is cancelled first.
     ///
+    /// - Parameter lastEventID: The ID to send in `Last-Event-ID`, or empty to send none.
     /// - Throws: ``EventSourceError/unexpectedStatus`` or
     ///   ``EventSourceError/unexpectedContentType`` for a response that isn't one, and the
     ///   transport's failure otherwise.
-    fileprivate func open() async throws(EventSourceError) -> StreamingResponse.Body.AsyncIterator? {
+    fileprivate func open(lastEventID: String) async throws(EventSourceError) -> StreamingResponse.Body.AsyncIterator? {
         guard !Task.isCancelled else {
             return nil
         }
         let response: StreamingResponse
         do throws(TransportError) {
-            response = try await transport.send(request, body: body)
+            response = try await transport.send(request.resuming(from: lastEventID), body: body)
         } catch {
             guard let error = EventSourceError(error) else {
                 return nil
@@ -139,7 +198,21 @@ extension EventSourceConnection {
     }
 }
 
+extension HTTPField.Name {
+    // Can't trap: "Last-Event-ID" is a valid field name token, which is all the initializer checks.
+    /// `Last-Event-ID`, which a reconnecting event source sends with the last event ID.
+    fileprivate static let lastEventID = HTTPField.Name("Last-Event-ID")!
+}
+
 extension HTTPRequest {
+    /// The request with `Last-Event-ID` set to a last event ID, or without the field when the ID
+    /// is empty, as the WHATWG HTML standard has an event source reconnect.
+    fileprivate func resuming(from lastEventID: String) -> HTTPRequest {
+        var request = self
+        request.headerFields[.lastEventID] = lastEventID.isEmpty ? nil : lastEventID
+        return request
+    }
+
     /// The request with the header fields an event source sends: `Accept: text/event-stream` and
     /// `Cache-Control: no-cache`, in place of any values the caller gave them.
     fileprivate var askingForEventStream: HTTPRequest {
@@ -163,6 +236,18 @@ extension HTTPResponse {
 }
 
 extension EventSourceError {
+    /// Whether the failure may pass, so the event source reconnects: a connection that couldn't be
+    /// opened, dropped or timed out, or a response that isn't valid HTTP, all of which the WHATWG
+    /// HTML standard's fetch reports as a network error, after which an event source reestablishes
+    /// the connection. A response that isn't an event stream and a request that can't be sent
+    /// would fail the same way again.
+    fileprivate var isTransient: Bool {
+        switch self {
+        case .connectionFailed, .timedOut, .invalidResponse: true
+        case .unexpectedStatus, .unexpectedContentType, .invalidRequest, .tooManyRedirects: false
+        }
+    }
+
     /// The event source error a transport error stands for, or `nil` for cancellation, which ends
     /// the stream without one.
     fileprivate init?(_ error: TransportError) {

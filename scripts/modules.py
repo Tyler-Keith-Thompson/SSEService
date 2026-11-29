@@ -53,6 +53,8 @@ PACKAGES = [
     # AsyncHTTPClient's own vocabulary (ByteBuffer, HTTPMethod, HTTPHeaders), which the transport
     # translates to and from; the tests' local HTTP servers run on NIOPosix and NIOHTTP1.
     ("swift-nio", "https://github.com/apple/swift-nio.git", "2.100.0"),
+    # AnyClock, the type of the clock the reconnection waits on, and TestClock for its tests.
+    ("swift-clocks", "https://github.com/pointfreeco/swift-clocks", "1.1.1"),
 ]
 
 # Packages that only Apple platforms build (Objective-C, or wrappers of Apple frameworks), by
@@ -134,7 +136,7 @@ MODULES = [
     # Networking
     ("Connection", "Networking", "The HTTP transport seam: a request in, the response head and its body's chunks out.", ["swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "async-http-client/AsyncHTTPClient", "swift-nio/NIOCore", "swift-nio/NIOHTTP1"]),
     # Server-Sent Events, over the network
-    ("ServerSentEvents", "Server-Sent Events", "EventSource, the client that sends a request and delivers its text/event-stream response as events.", ["EventStream", "Connection", "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable"]),
+    ("ServerSentEvents", "Server-Sent Events", "EventSource, the client that sends a request and delivers its text/event-stream response as events.", ["EventStream", "Connection", "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "swift-clocks/Clocks", "swiftprng/Sampling"]),
 ]
 
 # Modules only iOS builds: SwiftUI views and what they draw with. Bazel builds them for the
@@ -239,7 +241,7 @@ EXECUTABLES = [
 TEST_TARGETS = [
     ("EventStreamTests", ["EventStream", TEST_SUPPORT, "swift-property-based/PropertyBased", "swiftprng/Generators", "swiftprng/Sampling"]),
     ("ConnectionTests", ["Connection", TEST_SUPPORT, "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "swift-property-based/PropertyBased", "async-http-client/AsyncHTTPClient", "swift-nio/NIOCore", "swift-nio/NIOPosix", "swift-nio/NIOHTTP1"]),
-    ("ServerSentEventsTests", ["ServerSentEvents", "EventStream", "Connection", TEST_SUPPORT, "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "swift-property-based/PropertyBased"]),
+    ("ServerSentEventsTests", ["ServerSentEvents", "EventStream", "Connection", TEST_SUPPORT, "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "swift-property-based/PropertyBased", "swiftprng/Generators", "swift-clocks/Clocks"]),
     (f"{PROJECT}Tests", [PROJECT]),
 ]
 

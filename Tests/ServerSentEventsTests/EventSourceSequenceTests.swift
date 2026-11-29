@@ -86,4 +86,22 @@ struct EventSourceSequenceTests {
         #expect(actual == expected)
         #expect(actualError == expectedError)
     }
+
+    @Test("reconnecting(with:) leaves a sequence of a caller's own events as it was")
+    func reconnectingKeepsCallerEvents() async throws {
+        let expected = [Event(data: "a"), Event(data: "b")]
+        let (events, continuation) = AsyncStream<Event>.makeStream()
+        for event in expected {
+            continuation.yield(event)
+        }
+        continuation.finish()
+        let sut = EventSourceSequence(events).reconnecting(with: .exponentialBackoff())
+
+        var actual: [Event] = []
+        for try await event in sut {
+            actual.append(event)
+        }
+
+        #expect(actual == expected)
+    }
 }

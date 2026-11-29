@@ -16,6 +16,8 @@ swift_library(
         "@swiftpkg_swift_http_types//:HTTPTypes",
         "@swiftpkg_dependencyinjection//:DependencyInjection",
         "@swiftpkg_mockable//:Mockable",
+        "@swiftpkg_swift_clocks//:Clocks",
+        "@swiftpkg_swiftprng//:Sampling",
     ],
     visibility = ["//visibility:public"],
 )

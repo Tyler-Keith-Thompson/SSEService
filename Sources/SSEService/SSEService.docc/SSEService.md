@@ -8,7 +8,7 @@ A Server-Sent Events client that delivers each event of a `text/event-stream` re
 
 ``/Connection`` holds `HTTPTransport`, the seam that sends an HTTP request and streams back its response, and `StreamingResponse`, the response's head and its body's chunks as they arrive.
 
-``/ServerSentEvents`` holds `EventSource`, the client that sends a request and delivers its `text/event-stream` response as events, each as soon as it arrives, and `EventSourceError`, why a stream ended early. Resolve it from `Container.eventSource`.
+``/ServerSentEvents`` holds `EventSource`, the client. It sends a request and delivers each event of the `text/event-stream` response as soon as it arrives. When a stream drops, it reconnects with `Last-Event-ID` after the wait its `ReconnectionStrategy` sets, timed on `Container.eventSourceClock`. `EventSourceError` says why a stream ended. Resolve the client from `Container.eventSource`.
 
 `import SSEService` imports every module. Each module also has its own documentation and can be
 imported on its own.

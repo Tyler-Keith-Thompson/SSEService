@@ -22,12 +22,15 @@ public protocol EventSource: Sendable {
     ///
     /// The request is sent with `Accept: text/event-stream` and `Cache-Control: no-cache`, which
     /// replace any values of those fields it already has; its other fields go as they are. Each
-    /// iteration sends the request again.
+    /// iteration sends the request again. When the body ends or the connection drops, the
+    /// sequence reconnects, sending the last event ID in `Last-Event-ID`; a `Last-Event-ID` the
+    /// request has is the one sent until the server sets another.
     ///
     /// - Parameters:
     ///   - request: The method, URL and header fields to send.
     ///   - body: The request's body, or `nil` to send none.
-    /// - Returns: The response's events, a sequence that throws ``EventSourceError`` when the
-    ///   response isn't an event stream or the connection fails.
+    /// - Returns: The events of the response and of each reconnect, a sequence that throws
+    ///   ``EventSourceError`` when a response isn't an event stream, the request can't be sent, or
+    ///   the connection fails and its ``ReconnectionStrategy`` stops reconnecting.
     func events(for request: HTTPRequest, body: [UInt8]?) -> EventSourceSequence
 }

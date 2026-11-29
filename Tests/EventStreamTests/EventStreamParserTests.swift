@@ -287,7 +287,7 @@ struct EventStreamParserTests {
         #expect(sut.reconnectionTime == nil)
     }
 
-    @Test("A new stream starts with empty buffers but keeps the reconnection time")
+    @Test("A new stream discards the event the last one cut off, an undispatched id: with it, and keeps the reconnection time")
     func secondStream() {
         let first = Array("retry: 100\nid: 1\ndata: pending".utf8)
         let second = Array("data: b\n\n".utf8)
@@ -301,5 +301,62 @@ struct EventStreamParserTests {
 
         #expect(actual == expected)
         #expect(sut.reconnectionTime == expectedReconnectionTime)
+    }
+
+    @Test("A new stream's events without an id: field carry the last event ID the previous stream ended with")
+    func secondStreamKeepsLastEventID() {
+        let first = Array("id: 7\ndata: a\n\n".utf8)
+        let second = Array("data: b\n\n".utf8)
+        let expected = [Event(data: "b", id: "7")]
+        let expectedLastEventID = "7"
+        var sut = EventStreamParser()
+
+        _ = sut.parse(first)
+        sut.finish()
+        let actual = sut.parse(second)
+
+        #expect(actual == expected)
+        #expect(sut.lastEventID == expectedLastEventID)
+    }
+
+    @Test("An empty id: in a new stream clears the last event ID it started from")
+    func secondStreamClearsLastEventID() {
+        let first = Array("id: 7\ndata: a\n\n".utf8)
+        let second = Array("id\ndata: b\n\n".utf8)
+        let expected = [Event(data: "b")]
+        let expectedLastEventID = ""
+        var sut = EventStreamParser()
+
+        _ = sut.parse(first)
+        sut.finish()
+        let actual = sut.parse(second)
+
+        #expect(actual == expected)
+        #expect(sut.lastEventID == expectedLastEventID)
+    }
+
+    @Test("A parser made with a last event ID gives it to events without an id: field and reports it before any event")
+    func initialLastEventID() {
+        let input = Array("data: a\n\nid: 8\ndata: b\n\n".utf8)
+        let expected = [Event(data: "a", id: "3"), Event(data: "b", id: "8")]
+        let expectedInitialLastEventID = "3"
+        let expectedLastEventID = "8"
+        var sut = EventStreamParser(lastEventID: "3")
+
+        let actualInitialLastEventID = sut.lastEventID
+        let actual = sut.parse(input)
+
+        #expect(actualInitialLastEventID == expectedInitialLastEventID)
+        #expect(actual == expected)
+        #expect(sut.lastEventID == expectedLastEventID)
+    }
+
+    @Test("A parser made with an empty last event ID is the default parser")
+    func emptyInitialLastEventID() {
+        let expected = EventStreamParser()
+
+        let actual = EventStreamParser(lastEventID: "")
+
+        #expect(actual == expected)
     }
 }

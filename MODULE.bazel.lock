@@ -619,7 +619,7 @@
           "REPO_MAPPING:rules_swift_package_manager+,bazel_skylib bazel_skylib+",
           "REPO_MAPPING:rules_swift_package_manager+,bazel_tools bazel_tools",
           "REPO_MAPPING:rules_swift_package_manager+,cgrindel_bazel_starlib cgrindel_bazel_starlib+",
-          "FILE:@@//swift/Package.resolved 6bfa9cf0837a673bf6a65f8ae290df744277b50b42bada57e5be953ccaa581ee"
+          "FILE:@@//swift/Package.resolved 2fc990f69997edccf7c322e0153badd18970bac93bde067f90471a658b897a33"
         ],
         "generatedRepoSpecs": {
           "swift_deps_info": {
@@ -631,7 +631,9 @@
                 "@swiftpkg_mockable//:pkg_info.json": "mockable",
                 "@swiftpkg_dependencyinjection//:pkg_info.json": "dependencyinjection",
                 "@swiftpkg_swift_http_types//:pkg_info.json": "swift-http-types",
-                "@swiftpkg_async_http_client//:pkg_info.json": "async-http-client"
+                "@swiftpkg_async_http_client//:pkg_info.json": "async-http-client",
+                "@swiftpkg_swift_nio//:pkg_info.json": "swift-nio",
+                "@swiftpkg_swift_clocks//:pkg_info.json": "swift-clocks"
               }
             }
           },
@@ -654,7 +656,9 @@
                 "swiftpkg_swift_async_algorithms",
                 "swiftpkg_swift_atomics",
                 "swiftpkg_swift_certificates",
+                "swiftpkg_swift_clocks",
                 "swiftpkg_swift_collections",
+                "swiftpkg_swift_concurrency_extras",
                 "swiftpkg_swift_configuration",
                 "swiftpkg_swift_crypto",
                 "swiftpkg_swift_distributed_tracing",
@@ -804,6 +808,48 @@
               "binary_target_deps": false
             }
           },
+          "swiftpkg_swift_nio": {
+            "repoRuleId": "@@rules_swift_package_manager+//swiftpkg/internal:swift_package.bzl%swift_package",
+            "attributes": {
+              "bazel_package_name": "swiftpkg_swift_nio",
+              "commit": "b003027fc38b649a43e9aad77c3d4e4a2c5b6997",
+              "remote": "https://github.com/apple/swift-nio.git",
+              "version": "2.105.2",
+              "env": {},
+              "env_inherit": [],
+              "cached_json_directory": "",
+              "make_files_read_only": false,
+              "replace_scm_with_registry": false,
+              "target_deps": {},
+              "module_aliases": {},
+              "dep_module_aliases": "",
+              "bazel_target_mods": "",
+              "package_repos": "@@rules_swift_package_manager++swift_deps+swift_deps_package_repos//:package_repos.json",
+              "system_sdk_deps": false,
+              "binary_target_deps": false
+            }
+          },
+          "swiftpkg_swift_clocks": {
+            "repoRuleId": "@@rules_swift_package_manager+//swiftpkg/internal:swift_package.bzl%swift_package",
+            "attributes": {
+              "bazel_package_name": "swiftpkg_swift_clocks",
+              "commit": "82440fa0a8b1c381a6d1e8e0fc7bbba53ec63204",
+              "remote": "https://github.com/pointfreeco/swift-clocks",
+              "version": "1.1.1",
+              "env": {},
+              "env_inherit": [],
+              "cached_json_directory": "",
+              "make_files_read_only": false,
+              "replace_scm_with_registry": false,
+              "target_deps": {},
+              "module_aliases": {},
+              "dep_module_aliases": "",
+              "bazel_target_mods": "",
+              "package_repos": "@@rules_swift_package_manager++swift_deps+swift_deps_package_repos//:package_repos.json",
+              "system_sdk_deps": false,
+              "binary_target_deps": false
+            }
+          },
           "swiftpkg_swift_algorithms": {
             "repoRuleId": "@@rules_swift_package_manager+//swiftpkg/internal:swift_package.bzl%swift_package",
             "attributes": {
@@ -930,6 +976,27 @@
               "binary_target_deps": false
             }
           },
+          "swiftpkg_swift_concurrency_extras": {
+            "repoRuleId": "@@rules_swift_package_manager+//swiftpkg/internal:swift_package.bzl%swift_package",
+            "attributes": {
+              "bazel_package_name": "swiftpkg_swift_concurrency_extras",
+              "commit": "8a4260f7373493435bd21194585c95b72bfdd401",
+              "remote": "https://github.com/pointfreeco/swift-concurrency-extras",
+              "version": "1.4.3",
+              "env": {},
+              "env_inherit": [],
+              "cached_json_directory": "",
+              "make_files_read_only": false,
+              "replace_scm_with_registry": false,
+              "target_deps": {},
+              "module_aliases": {},
+              "dep_module_aliases": "",
+              "bazel_target_mods": "",
+              "package_repos": "@@rules_swift_package_manager++swift_deps+swift_deps_package_repos//:package_repos.json",
+              "system_sdk_deps": false,
+              "binary_target_deps": false
+            }
+          },
           "swiftpkg_swift_configuration": {
             "repoRuleId": "@@rules_swift_package_manager+//swiftpkg/internal:swift_package.bzl%swift_package",
             "attributes": {
@@ -1042,27 +1109,6 @@
               "commit": "c7413d967b97aae67c46452bf7645bdb7b200e8e",
               "remote": "https://github.com/apple/swift-log.git",
               "version": "1.17.2",
-              "env": {},
-              "env_inherit": [],
-              "cached_json_directory": "",
-              "make_files_read_only": false,
-              "replace_scm_with_registry": false,
-              "target_deps": {},
-              "module_aliases": {},
-              "dep_module_aliases": "",
-              "bazel_target_mods": "",
-              "package_repos": "@@rules_swift_package_manager++swift_deps+swift_deps_package_repos//:package_repos.json",
-              "system_sdk_deps": false,
-              "binary_target_deps": false
-            }
-          },
-          "swiftpkg_swift_nio": {
-            "repoRuleId": "@@rules_swift_package_manager+//swiftpkg/internal:swift_package.bzl%swift_package",
-            "attributes": {
-              "bazel_package_name": "swiftpkg_swift_nio",
-              "commit": "b003027fc38b649a43e9aad77c3d4e4a2c5b6997",
-              "remote": "https://github.com/apple/swift-nio.git",
-              "version": "2.105.2",
               "env": {},
               "env_inherit": [],
               "cached_json_directory": "",
@@ -1296,6 +1342,8 @@
             "swiftpkg_dependencyinjection",
             "swiftpkg_swift_http_types",
             "swiftpkg_async_http_client",
+            "swiftpkg_swift_nio",
+            "swiftpkg_swift_clocks",
             "swift_deps_info",
             "swift_package"
           ],
