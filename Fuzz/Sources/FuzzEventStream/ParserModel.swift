@@ -44,7 +44,7 @@ struct ParserModel {
             if line.isEmpty {
                 lastEventID = idBuffer
                 if !data.isEmpty {
-                    data.removeLast()
+                    data.unicodeScalars.removeLast()
                     events.append(Event(type: type.isEmpty ? "message" : type, data: data, id: idBuffer.isEmpty ? nil : idBuffer, retry: retry))
                 }
                 type = ""
@@ -52,22 +52,27 @@ struct ParserModel {
                 retry = nil
                 continue
             }
-            if line.hasPrefix(":") { continue }
-            let name: Substring
-            var value: Substring
-            if let colon = line.firstIndex(of: ":") {
-                name = line[..<colon]
-                value = line[line.index(after: colon)...]
-                if value.hasPrefix(" ") { value = value.dropFirst() }
+            // The spec works on code points, so the colon and the space are found among the line's
+            // scalars: as Characters, a colon or space followed by a combining mark would merge
+            // with it into one grapheme and go unseen.
+            let scalars = line.unicodeScalars
+            if scalars.first == ":" { continue }
+            let name: [Unicode.Scalar]
+            var valueScalars: Substring.UnicodeScalarView
+            if let colon = scalars.firstIndex(of: ":") {
+                name = Array(scalars[..<colon])
+                valueScalars = scalars[scalars.index(after: colon)...]
+                if valueScalars.first == " " { valueScalars = valueScalars.dropFirst() }
             } else {
-                name = line[...]
-                value = ""
+                name = Array(scalars)
+                valueScalars = Substring.UnicodeScalarView()
             }
+            let value = String(valueScalars)
             switch name {
-            case "event": type = String(value)
-            case "data": data += value + "\n"
-            case "id": if !value.unicodeScalars.contains("\0") { idBuffer = String(value) }
-            case "retry":
+            case Array("event".unicodeScalars): type = value
+            case Array("data".unicodeScalars): data += value + "\n"
+            case Array("id".unicodeScalars): if !value.unicodeScalars.contains("\0") { idBuffer = value }
+            case Array("retry".unicodeScalars):
                 if !value.isEmpty, value.unicodeScalars.allSatisfy({ ("0" ... "9").contains($0) }), let milliseconds = Int64(value) {
                     retry = .milliseconds(milliseconds)
                     reconnectionTime = retry
@@ -108,5 +113,38 @@ extension FuzzEventStream {
             check(parser.lastEventID == model.lastEventID, "last event ID \(parser.lastEventID.debugDescription), model \(model.lastEventID.debugDescription)")
             check(parser.reconnectionTime == model.reconnectionTime, "reconnection time \(String(describing: parser.reconnectionTime)), model \(String(describing: model.reconnectionTime))")
         }
+    }
+}
+
+extension FuzzEventStream {
+    /// The rest of the input, after one byte choosing a chunk size, is the stream itself: whatever
+    /// bytes the network could send, the spec's examples in the seed corpus among them. Parsed in
+    /// chunks of that size, it must give what parsing it whole gives, and what the model gives.
+    static func fuzzRawStream(_ input: inout FuzzInput) {
+        let size = input.int(in: 1 ... 16)
+        var stream: [UInt8] = []
+        while !input.isEmpty {
+            stream.append(UInt8(input.byte()))
+        }
+
+        var chunked = EventStreamParser()
+        var actual: [Event] = []
+        var offset = 0
+        while offset < stream.count {
+            let end = min(offset + size, stream.count)
+            actual += chunked.parse(stream[offset ..< end])
+            offset = end
+        }
+        chunked.finish()
+        var whole = EventStreamParser()
+        let expectedWhole = whole.parse(stream)
+        whole.finish()
+        var model = ParserModel()
+        let expected = model.parse(stream)
+
+        check(actual == expectedWhole, "chunks of \(size) gave \(actual), whole gave \(expectedWhole) for \(stream)")
+        check(actual == expected, "events \(actual), model \(expected) for \(stream)")
+        check(chunked == whole, "parser state after chunks of \(size) differs from parsing whole")
+        check(chunked.lastEventID == model.lastEventID && chunked.reconnectionTime == model.reconnectionTime, "parser state differs from the model")
     }
 }

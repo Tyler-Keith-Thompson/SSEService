@@ -233,6 +233,31 @@ struct EventStreamParserTests {
         #expect(actual == expected)
     }
 
+    // Found by FuzzEventStream: U+0619 after the colon merges with it into one Character, which a
+    // Character-by-Character reading would miss. The spec works on code points.
+    @Test("A colon followed by a combining mark still ends the field name")
+    func colonBeforeCombiningMark() {
+        let input = Array("data:\u{0619}irst event\n\n".utf8)
+        let expected = [Event(data: "\u{0619}irst event")]
+        var sut = EventStreamParser()
+
+        let actual = sut.parse(input)
+
+        #expect(actual == expected)
+    }
+
+    @Test("A leading space followed by a combining mark is still removed, leaving the mark")
+    func spaceBeforeCombiningMark() {
+        let input = Array("data: \u{0301}x\n\n".utf8)
+        let expectedScalars: [Unicode.Scalar] = ["\u{0301}", "x"]
+        var sut = EventStreamParser()
+
+        let actual = sut.parse(input)
+
+        #expect(actual.count == 1)
+        #expect(actual.first.map { Array($0.data.unicodeScalars) } == expectedScalars)
+    }
+
     @Test("Invalid UTF-8 decodes to U+FFFD")
     func invalidUTF8() {
         let input = Array("data: ".utf8) + [0xFF, 0xE2] + Array("\n\n".utf8)

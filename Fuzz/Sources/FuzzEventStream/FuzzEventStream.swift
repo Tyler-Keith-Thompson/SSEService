@@ -1,7 +1,8 @@
-// The module's two types, each against a model, chosen by the input's first byte. Event against
+// The module's two types, each against a model, chosen by the input's first byte (0, 1 or 2 mod 3). Event against
 // a model of its four fields: after every change the event must hold what the model holds; a copy
 // taken earlier must be unaffected by later changes; and the value must equal, with the same hash,
-// one built from the model's fields. EventStreamParser against ParserModel (ParserModel.swift).
+// one built from the model's fields. EventStreamParser against ParserModel (ParserModel.swift), on
+// streams built from fragments or on the input's raw bytes.
 
 import EventStream
 import FuzzSupport
@@ -19,10 +20,10 @@ enum FuzzEventStream {
     }
 
     static func fuzz(_ input: inout FuzzInput) {
-        if input.int(below: 2) == 0 {
-            fuzzEvent(&input)
-        } else {
-            fuzzParser(&input)
+        switch input.int(below: 3) {
+        case 0: fuzzEvent(&input)
+        case 1: fuzzParser(&input)
+        default: fuzzRawStream(&input)
         }
     }
 
