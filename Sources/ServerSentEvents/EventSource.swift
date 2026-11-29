@@ -30,7 +30,8 @@ public protocol EventSource: Sendable {
     ///   - request: The method, URL and header fields to send.
     ///   - body: The request's body, or `nil` to send none.
     /// - Returns: The events of the response and of each reconnect, a sequence that throws
-    ///   ``EventSourceError`` when a response isn't an event stream, the request can't be sent, or
-    ///   the connection fails and its ``ReconnectionStrategy`` stops reconnecting.
+    ///   ``EventSourceError`` when a response isn't an event stream, the request can't be sent or a
+    ///   request modifier throws, or the connection fails and its ``ReconnectionStrategy`` stops
+    ///   reconnecting.
     func events(for request: HTTPRequest, body: [UInt8]?) -> EventSourceSequence
 }

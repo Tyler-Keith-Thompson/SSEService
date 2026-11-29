@@ -8,7 +8,8 @@ import HTTPTypes
 /// connection: the request is sent at the first `next()`, the response is checked, and its body's
 /// chunks go through an ``EventStreamParser`` as they arrive. When the body ends or the connection
 /// drops, it waits as its ``ReconnectionStrategy`` says and sends the request again, with the last
-/// event ID in `Last-Event-ID`.
+/// event ID in `Last-Event-ID`. Before every send, its request modifiers run in turn on that
+/// request.
 struct EventSourceConnection: AsyncSequence, Sendable {
     typealias Element = Event
     typealias Failure = EventSourceError
@@ -20,18 +21,34 @@ struct EventSourceConnection: AsyncSequence, Sendable {
     let request: HTTPRequest
     let body: [UInt8]?
     let strategy: any ReconnectionStrategy
+    /// What runs on the request before each send, in order, each given the one before's result.
+    let requestModifiers: [@Sendable (HTTPRequest) async throws -> HTTPRequest]
 
-    init(transport: any HTTPTransport, clock: AnyClock<Duration>, request: HTTPRequest, body: [UInt8]?, strategy: any ReconnectionStrategy = .reconnectionTime) {
+    init(
+        transport: any HTTPTransport,
+        clock: AnyClock<Duration>,
+        request: HTTPRequest,
+        body: [UInt8]?,
+        strategy: any ReconnectionStrategy = .reconnectionTime,
+        requestModifiers: [@Sendable (HTTPRequest) async throws -> HTTPRequest] = []
+    ) {
         self.transport = transport
         self.clock = clock
         self.request = request.askingForEventStream
         self.body = body
         self.strategy = strategy
+        self.requestModifiers = requestModifiers
     }
 
     /// The same connection, reconnecting as another strategy says.
     func reconnecting(with strategy: some ReconnectionStrategy) -> EventSourceConnection {
-        EventSourceConnection(transport: transport, clock: clock, request: request, body: body, strategy: strategy)
+        EventSourceConnection(transport: transport, clock: clock, request: request, body: body, strategy: strategy, requestModifiers: requestModifiers)
+    }
+
+    /// The same connection, with one more modifier run on the request before each send, after the
+    /// ones it already has.
+    func modifyingRequest(_ modify: @escaping @Sendable (HTTPRequest) async throws -> HTTPRequest) -> EventSourceConnection {
+        EventSourceConnection(transport: transport, clock: clock, request: request, body: body, strategy: strategy, requestModifiers: requestModifiers + [modify])
     }
 
     func makeAsyncIterator() -> AsyncIterator {
@@ -168,20 +185,20 @@ struct EventSourceConnection: AsyncSequence, Sendable {
 }
 
 extension EventSourceConnection {
-    /// Sends the request, with a last event ID, and returns the body of a response that is an event
-    /// stream, or `nil` when the task is cancelled first.
+    /// Sends the request, with a last event ID and then its modifiers' changes, and returns the body
+    /// of a response that is an event stream, or `nil` when the task is cancelled first.
     ///
     /// - Parameter lastEventID: The ID to send in `Last-Event-ID`, or empty to send none.
-    /// - Throws: ``EventSourceError/unexpectedStatus`` or
-    ///   ``EventSourceError/unexpectedContentType`` for a response that isn't one, and the
-    ///   transport's failure otherwise.
+    /// - Throws: ``EventSourceError/requestModificationFailed`` when a modifier throws,
+    ///   ``EventSourceError/unexpectedStatus`` or ``EventSourceError/unexpectedContentType`` for a
+    ///   response that isn't one, and the transport's failure otherwise.
     fileprivate func open(lastEventID: String) async throws(EventSourceError) -> StreamingResponse.Body.AsyncIterator? {
-        guard !Task.isCancelled else {
+        guard !Task.isCancelled, let request = try await modified(request.resuming(from: lastEventID)) else {
             return nil
         }
         let response: StreamingResponse
         do throws(TransportError) {
-            response = try await transport.send(request.resuming(from: lastEventID), body: body)
+            response = try await transport.send(request, body: body)
         } catch {
             guard let error = EventSourceError(error) else {
                 return nil
@@ -195,6 +212,34 @@ extension EventSourceConnection {
             throw .unexpectedContentType
         }
         return response.body.makeAsyncIterator()
+    }
+}
+
+extension EventSourceConnection {
+    /// A request after every modifier has run on it in order, or `nil` when the task is cancelled
+    /// while they run.
+    ///
+    /// - Parameter request: The request the first modifier gets.
+    /// - Throws: ``EventSourceError/requestModificationFailed`` when a modifier throws in a task
+    ///   that isn't cancelled.
+    fileprivate func modified(_ request: HTTPRequest) async throws(EventSourceError) -> HTTPRequest? {
+        var request = request
+        for modify in requestModifiers {
+            do {
+                request = try await modify(request)
+            } catch {
+                // Only the iterating task's cancellation ends the stream quietly, whatever error
+                // the modifier reports it with (an HTTP client's own, say). A CancellationError in
+                // a task that isn't cancelled came from elsewhere, such as a shared token fetch
+                // another caller cancelled, and ending quietly on it would hide that every
+                // reconnect fails.
+                guard !Task.isCancelled else {
+                    return nil
+                }
+                throw .requestModificationFailed
+            }
+        }
+        return request
     }
 }
 
@@ -240,11 +285,13 @@ extension EventSourceError {
     /// opened, dropped or timed out, or a response that isn't valid HTTP, all of which the WHATWG
     /// HTML standard's fetch reports as a network error, after which an event source reestablishes
     /// the connection. A response that isn't an event stream and a request that can't be sent
-    /// would fail the same way again.
+    /// would fail the same way again. A request modifier that throws is the caller's own code,
+    /// which knows better than the event source whether its failure may pass, so any retry
+    /// belongs inside the modifier.
     fileprivate var isTransient: Bool {
         switch self {
         case .connectionFailed, .timedOut, .invalidResponse: true
-        case .unexpectedStatus, .unexpectedContentType, .invalidRequest, .tooManyRedirects: false
+        case .unexpectedStatus, .unexpectedContentType, .invalidRequest, .tooManyRedirects, .requestModificationFailed: false
         }
     }
 

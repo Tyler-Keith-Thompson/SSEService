@@ -26,4 +26,7 @@ public enum EventSourceError: Error {
     /// The server's response isn't valid HTTP. The event source reconnects, and throws it only once
     /// its strategy stops.
     case invalidResponse
+    /// A modifier from ``EventSourceSequence/modifyingRequest(_:)`` threw while the iterating task
+    /// wasn't cancelled, so nothing was sent. The stream isn't retried.
+    case requestModificationFailed
 }

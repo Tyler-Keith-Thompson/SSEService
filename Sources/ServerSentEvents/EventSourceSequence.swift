@@ -1,4 +1,5 @@
 import EventStream
+import HTTPTypes
 
 /// The events an ``EventSource`` delivers for one request, each as soon as the bytes that complete
 /// it arrive.
@@ -12,12 +13,14 @@ import EventStream
 /// ``ReconnectionStrategy`` says (by default the server's `retry:` time, else 3 seconds), then sends
 /// the request again with the last event ID in `Last-Event-ID`, and goes on with the new
 /// response's events. ``reconnecting(with:)`` picks another strategy; ``ReconnectionStrategy/never``
-/// ends the sequence with its first body.
+/// ends the sequence with its first body. ``modifyingRequest(_:)`` changes the request before
+/// every send, the first and each reconnect, to add a fresh authorization token, say.
 ///
 /// It ends without an error when the iterating task is cancelled, as no caller has a failure to
 /// handle there, and when its strategy stops after a body that ended. Anything else that stops it
-/// throws an ``EventSourceError``: a response that isn't an event stream or a request that can't
-/// be sent, at once, and a connection that fails once the strategy stops reconnecting.
+/// throws an ``EventSourceError``: a response that isn't an event stream, a request that can't be
+/// sent or a request modifier that throws, at once, and a connection that fails once the strategy
+/// stops reconnecting.
 ///
 /// ```swift
 /// for try await event in eventSource.get(url) {
@@ -84,6 +87,41 @@ public struct EventSourceSequence: AsyncSequence, Sendable {
         }
     }
 
+    /// The same events, with the request changed before every send: the first connection and each
+    /// reconnect.
+    ///
+    /// ```swift
+    /// let events = eventSource.get(url).modifyingRequest { request in
+    ///     var request = request
+    ///     request.headerFields[.authorization] = "Bearer \(try await tokens.current())"
+    ///     return request
+    /// }
+    /// ```
+    ///
+    /// A modifier gets the request as the event source would send it, with `Accept`,
+    /// `Cache-Control` and the reconnect's `Last-Event-ID` already set, so it can read or replace
+    /// any field. Modifiers run in the order they were added, each given the one before's request,
+    /// and each runs again before every send, so one that fetches a token sends a fresh one on
+    /// reconnect.
+    ///
+    /// A modifier that throws ends the sequence with ``EventSourceError/requestModificationFailed``
+    /// before anything is sent, without reconnecting. One that throws while the iterating task is
+    /// cancelled ends it without an error, as cancellation does.
+    ///
+    /// A sequence made from events of your own doesn't connect, so it comes back unchanged.
+    ///
+    /// - Parameter modify: Returns the request to send, given the one the event source would.
+    /// - Returns: The sequence, with `modify` run after its other modifiers.
+    /// - Complexity: O(*m*), where *m* is the number of modifiers the sequence already has.
+    public func modifyingRequest(_ modify: @escaping @Sendable (HTTPRequest) async throws -> HTTPRequest) -> EventSourceSequence {
+        switch source {
+        case .connection(let connection):
+            EventSourceSequence(connection: connection.modifyingRequest(modify))
+        case .events:
+            self
+        }
+    }
+
     public func makeAsyncIterator() -> AsyncIterator {
         switch source {
         case .connection(let connection):
@@ -109,7 +147,8 @@ public struct EventSourceSequence: AsyncSequence, Sendable {
         /// - Parameter actor: The actor to run the base's `next(isolation:)` on.
         /// - Returns: The next event, or `nil` when the stream has ended or the task was cancelled.
         /// - Throws: ``EventSourceError`` when the response isn't an event stream, the request
-        ///   can't be sent, or the connection fails and the strategy stops reconnecting.
+        ///   can't be sent or a request modifier throws, or the connection fails and the strategy
+        ///   stops reconnecting.
         public mutating func next(isolation actor: isolated (any Actor)? = #isolation) async throws(EventSourceError) -> Event? {
             try await base.next(isolation: actor)
         }
@@ -118,7 +157,8 @@ public struct EventSourceSequence: AsyncSequence, Sendable {
         ///
         /// - Returns: The next event, or `nil` when the stream has ended or the task was cancelled.
         /// - Throws: ``EventSourceError`` when the response isn't an event stream, the request
-        ///   can't be sent, or the connection fails and the strategy stops reconnecting.
+        ///   can't be sent or a request modifier throws, or the connection fails and the strategy
+        ///   stops reconnecting.
         public mutating func next() async throws(EventSourceError) -> Event? {
             try await next(isolation: nil)
         }

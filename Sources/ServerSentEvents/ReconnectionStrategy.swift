@@ -3,8 +3,8 @@
 /// An event source reconnects when its stream's body ends, and when its connection fails in a way
 /// that may pass: ``EventSourceError/connectionFailed``, ``EventSourceError/timedOut`` and
 /// ``EventSourceError/invalidResponse``. Before each reconnect it asks its strategy how long to
-/// wait. A response that isn't an event stream, a request that can't be sent and too many redirects
-/// end the sequence without asking.
+/// wait. A response that isn't an event stream, a request that can't be sent, too many redirects
+/// and a request modifier that throws end the sequence without asking.
 ///
 /// Pick one with ``EventSourceSequence/reconnecting(with:)``:
 ///
