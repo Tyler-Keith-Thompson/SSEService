@@ -1,13 +1,23 @@
+import HTTPTypes
+
 // Flat cases that mirror TransportError's, rather than a `transport(TransportError)` case, because
-// errors here are payload-free (AGENTS.md, Errors), and a single `catch` stays exhaustive over one
-// enum. Throwing TransportError and this type side by side isn't possible under typed throws. The
-// transport's `cancelled` has no mirror: the iterating task's cancellation ends the sequence
+// errors here are payload-free (AGENTS.md, Errors) but for unexpectedStatus's status, and a single
+// `catch` stays exhaustive over one enum. Throwing TransportError and this type side by side isn't
+// possible under typed throws. The transport's `cancelled` has no mirror: the iterating task's cancellation ends the sequence
 // instead (see EventSourceSequence), and a `cancelled` in a task that isn't is a dropped
 // connection, `connectionFailed`.
 /// Why an ``EventSourceSequence`` ended.
-public enum EventSourceError: Error {
+public enum EventSourceError: Error, Hashable {
     /// The response's status isn't 200 OK. The stream isn't retried.
-    case unexpectedStatus
+    ///
+    /// The one case with a payload, an exception to the rule that errors carry none: the status is
+    /// the one fact a caller needs to choose between refreshing credentials (`401 Unauthorized`),
+    /// backing off (`503 Service Unavailable`) and giving up (`404 Not Found`). Only the status is
+    /// carried, never the response's header fields or body, which may hold secrets.
+    ///
+    /// Statuses compare by their code alone, so `catch .unexpectedStatus(.unauthorized)` matches
+    /// any reason phrase.
+    case unexpectedStatus(HTTPResponse.Status)
     /// The response's `Content-Type` is missing, or its media type isn't `text/event-stream`. The
     /// stream isn't retried.
     case unexpectedContentType

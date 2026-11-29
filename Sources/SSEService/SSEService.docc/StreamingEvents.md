@@ -76,15 +76,25 @@ reconnecting: `unexpectedStatus` (not 200 OK), `unexpectedContentType`, `invalid
 `tooManyRedirects` and `requestModificationFailed`. These reconnect, and are thrown only once the
 strategy stops: `connectionFailed`, `timedOut` and `invalidResponse`.
 
+`unexpectedStatus` carries the response's status, so you can decide what to do next. This loop
+refreshes its token after a 401, waits after a 503, and stops on anything else:
+
 ```swift
-do throws(EventSourceError) {
-    for try await event in once {
-        print(event.data)
+var token = try await tokens.current()
+while true {
+    do throws(EventSourceError) {
+        for try await event in eventSource.get(url, headerFields: [.authorization: "Bearer \(token)"]) {
+            print(event.data)
+        }
+        break
+    } catch .unexpectedStatus(.unauthorized) {
+        token = try await tokens.refreshed()
+    } catch .unexpectedStatus(.serviceUnavailable) {
+        try await clock.sleep(for: .seconds(30))
+    } catch {
+        print("The stream ended: \(error)")
+        break
     }
-} catch .unexpectedStatus {
-    print("The server refused the stream")
-} catch {
-    print("The stream ended: \(error)")
 }
 ```
 

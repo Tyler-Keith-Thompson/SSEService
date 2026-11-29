@@ -311,6 +311,9 @@ library with none of that can skip this section.
   error per invariant whose cases make a single `catch` exhaustive.
 - **Queries whose failure is the answer return a witness** (`findCycle() -> Cycle?`), not an
   error.
+- This project's one exception: `EventSourceError.unexpectedStatus` carries the response's
+  `HTTPResponse.Status` (never its header fields or body), since callers need it to choose
+  between refreshing credentials, backing off and giving up.
 
 ### Shapes
 

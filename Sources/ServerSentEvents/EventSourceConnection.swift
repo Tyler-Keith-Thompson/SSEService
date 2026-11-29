@@ -212,7 +212,7 @@ extension EventSourceConnection {
     /// - Parameters:
     ///   - request: The request to send, with its last event ID and its modifiers' changes.
     ///   - attempt: How many reconnects in a row this send is, or 0 for the first connection.
-    /// - Throws: ``EventSourceError/unexpectedStatus`` or ``EventSourceError/unexpectedContentType``
+    /// - Throws: ``EventSourceError/unexpectedStatus(_:)`` or ``EventSourceError/unexpectedContentType``
     ///   for a response that isn't one, and the transport's failure otherwise.
     fileprivate func open(_ request: HTTPRequest, attempt: Int) async throws(EventSourceError) -> StreamingResponse.Body.AsyncIterator? {
         logger.debug("Connecting", metadata: request.logMetadata(failure: nil, attempt: attempt))
@@ -226,10 +226,7 @@ extension EventSourceConnection {
             throw error
         }
         guard response.head.status == .ok else {
-            // The status, which the error doesn't carry, at debug; the error that ends the stream
-            // is logged where it does.
-            logger.debug("Unexpected status", metadata: ["http.response.status_code": "\(response.head.status.code)"])
-            throw .unexpectedStatus
+            throw .unexpectedStatus(response.head.status)
         }
         guard response.head.isEventStream else {
             throw .unexpectedContentType
@@ -304,7 +301,10 @@ extension HTTPRequest {
         // OpenTelemetry's name for the number of times a request has been sent again.
         metadata["http.request.resend_count"] = "\(attempt)"
         if let failure {
-            metadata["error.type"] = "\(failure)"
+            metadata["error.type"] = "\(failure.type)"
+            if case .unexpectedStatus(let status) = failure {
+                metadata["http.response.status_code"] = "\(status.code)"
+            }
         }
         return metadata
     }
@@ -334,6 +334,21 @@ extension EventSourceError {
         switch self {
         case .connectionFailed, .timedOut, .invalidResponse: true
         case .unexpectedStatus, .unexpectedContentType, .invalidRequest, .tooManyRedirects, .requestModificationFailed: false
+        }
+    }
+
+    /// The error's case name alone, without its payload: a status's reason phrase comes from the
+    /// server, so only its code is logged, under its own key.
+    fileprivate var type: String {
+        switch self {
+        case .unexpectedStatus: "unexpectedStatus"
+        case .unexpectedContentType: "unexpectedContentType"
+        case .connectionFailed: "connectionFailed"
+        case .timedOut: "timedOut"
+        case .invalidRequest: "invalidRequest"
+        case .tooManyRedirects: "tooManyRedirects"
+        case .invalidResponse: "invalidResponse"
+        case .requestModificationFailed: "requestModificationFailed"
         }
     }
 

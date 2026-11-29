@@ -101,7 +101,7 @@ struct EventSourceSequenceTests {
                 var event: Event?
 
                 mutating func next(isolation actor: isolated (any Actor)?) async throws(EventSourceError) -> Event? {
-                    guard let event else { throw .unexpectedStatus }
+                    guard let event else { throw .unexpectedStatus(.badGateway) }
                     self.event = nil
                     return event
                 }
@@ -112,7 +112,7 @@ struct EventSourceSequenceTests {
             }
         }
         let expected = [Event(data: "a")]
-        let expectedError = EventSourceError.unexpectedStatus
+        let expectedError = EventSourceError.unexpectedStatus(.badGateway)
         let sut = EventSourceSequence(Events(event: expected[0]))
 
         var actual: [Event] = []

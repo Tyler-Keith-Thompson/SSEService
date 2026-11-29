@@ -78,11 +78,11 @@ struct EventSourceTests {
         }
     }
 
-    @Test("A status other than 200 throws unexpectedStatus, reads no event and doesn't reconnect", arguments: [201, 204, 301, 404, 500])
+    @Test("A status other than 200 throws unexpectedStatus with that status, reads no event and doesn't reconnect", arguments: [201, 204, 301, 404, 500])
     func rejectsStatus(code: Int) async {
         let request = HTTPRequest(method: .get, scheme: "https", authority: "example.com", path: "/events")
         let head = HTTPResponse(status: .init(code: code), headerFields: [.contentType: "text/event-stream"])
-        let expected = EventSourceError.unexpectedStatus
+        let expected = EventSourceError.unexpectedStatus(.init(code: code))
         let expectedEvents: [Event] = []
         let (body, continuation) = AsyncStream<[UInt8]>.makeStream()
         continuation.yield(Array("data: x\n\n".utf8))
@@ -110,6 +110,41 @@ struct EventSourceTests {
             #expect(actual == expected)
             #expect(actualEvents == expectedEvents)
             verify(mock).send(.any, body: .any).called(.once)
+        }
+    }
+
+    @Test(
+        "A 401, 404 or 503 throws unexpectedStatus holding that status, sends once and waits for no reconnect",
+        arguments: [HTTPResponse.Status.unauthorized, .notFound, .serviceUnavailable]
+    )
+    func unexpectedStatusHoldsStatus(status: HTTPResponse.Status) async throws {
+        let request = HTTPRequest(method: .get, scheme: "https", authority: "example.com", path: "/events")
+        let head = HTTPResponse(status: status, headerFields: [.contentType: "text/event-stream"])
+        let expected = EventSourceError.unexpectedStatus(status)
+        let clock = TestClock<Duration>()
+        let (body, continuation) = AsyncStream<[UInt8]>.makeStream()
+        continuation.finish()
+        let mock = MockHTTPTransport()
+        given(mock).send(.any, body: .any).willReturn(StreamingResponse(head: head, body: .init(body)))
+
+        try await withTestContainer {
+            Container.eventSourceTransport.register { mock }
+            Container.eventSourceClock.register { AnyClock(clock) }
+            Container.eventSource.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
+            let sut = Container.eventSource()
+
+            var actual: EventSourceError?
+            do throws(EventSourceError) {
+                for try await _ in sut.events(for: request, body: nil) {}
+            } catch {
+                actual = error
+            }
+
+            #expect(actual == expected)
+            verify(mock).send(.any, body: .any).called(.once)
+            // Throws while a sleep is pending, so this passes only when no reconnect waits.
+            try await clock.checkSuspension()
         }
     }
 

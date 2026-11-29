@@ -221,7 +221,7 @@ struct EventSourceReconnectionTests {
         "A reconnect whose response isn't a 200 event stream ends the sequence with its error, and nothing more is sent",
         arguments: zip(
             [HTTPResponse(status: .noContent, headerFields: [.contentType: "text/event-stream"]), HTTPResponse(status: .internalServerError, headerFields: [.contentType: "text/event-stream"]), HTTPResponse(status: .ok, headerFields: [.contentType: "text/html"])],
-            [EventSourceError.unexpectedStatus, .unexpectedStatus, .unexpectedContentType]
+            [EventSourceError.unexpectedStatus(.noContent), .unexpectedStatus(.internalServerError), .unexpectedContentType]
         )
     )
     func reconnectRejected(rejection: HTTPResponse, expected: EventSourceError) async throws {
