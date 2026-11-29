@@ -41,9 +41,15 @@ PACKAGES = [
     ("swift-property-based", "https://github.com/x-sheep/swift-property-based", "2.0.1"),
     # Tests only: seeded generators and draws that reproduce on every platform.
     ("swiftprng", "https://github.com/Tyler-Keith-Thompson/SwiftPRNG", "0.0.1"),
-    # Mocks generated from protocols (`@Mockable`). Uncomment when a module first needs one; see
-    # MOCKING below.
-    # ("mockable", "https://github.com/Kolos65/Mockable", "0.6.4"),
+    # Mocks generated from protocols (`@Mockable`); see MOCKING below.
+    ("mockable", "https://github.com/Kolos65/Mockable", "minor:0.6.5"),
+    # Factories on Container for every seam a test replaces (the transport, the clock).
+    ("dependencyinjection", "https://github.com/Tyler-Keith-Thompson/DependencyInjection", "1.0.23"),
+    # HTTP's vocabulary (HTTPRequest, HTTPResponse, HTTPFields), which the transport protocol speaks
+    # so that no client library's types reach its signature.
+    ("swift-http-types", "https://github.com/apple/swift-http-types", "1.8.0"),
+    # The transport (charter D1): streams body parts as they arrive, on swift-nio.
+    ("async-http-client", "https://github.com/swift-server/async-http-client", "1.37.1"),
 ]
 
 # Packages that only Apple platforms build (Objective-C, or wrappers of Apple frameworks), by
@@ -122,6 +128,8 @@ MOCKING = "mockable/Mockable"
 MODULES = [
     # Server-Sent Events
     ("EventStream", "Server-Sent Events", "Event and the text/event-stream parser that produces it.", []),
+    # Networking
+    ("Connection", "Networking", "The HTTP transport seam: a request in, the response head and its body's chunks out.", ["swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "async-http-client/AsyncHTTPClient"]),
 ]
 
 # Modules only iOS builds: SwiftUI views and what they draw with. Bazel builds them for the
@@ -225,6 +233,7 @@ EXECUTABLES = [
 # holds tests. (name, dependencies)
 TEST_TARGETS = [
     ("EventStreamTests", ["EventStream", TEST_SUPPORT, "swift-property-based/PropertyBased", "swiftprng/Generators", "swiftprng/Sampling"]),
+    ("ConnectionTests", ["Connection", TEST_SUPPORT, "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "swift-property-based/PropertyBased"]),
     (f"{PROJECT}Tests", [PROJECT]),
 ]
 

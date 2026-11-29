@@ -58,6 +58,10 @@ use_repo(
     swift_deps,
     "swift_deps_info",
     "swift_package",
+    "swiftpkg_async_http_client",
+    "swiftpkg_dependencyinjection",
+    "swiftpkg_mockable",
+    "swiftpkg_swift_http_types",
     "swiftpkg_swift_property_based",
     "swiftpkg_swiftprng",
 )

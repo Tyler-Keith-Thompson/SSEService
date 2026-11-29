@@ -3,3 +3,4 @@
 // Umbrella: `import SSEService` imports every module.
 
 @_exported import EventStream
+@_exported import Connection

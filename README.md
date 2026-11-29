@@ -41,6 +41,7 @@ print(event.type)  // message
 | Module | Holds |
 |---|---|
 | `EventStream` | `Event`, one event of a `text/event-stream` response, `EventStreamParser`, which reads a stream's bytes into events chunk by chunk, and `events`, which turns any asynchronous sequence of byte chunks into its events |
+| `Connection` | `HTTPTransport`, the seam that sends an HTTP request and streams back its response, and `StreamingResponse`, the head and the body's chunks as they arrive |
 
 ## Development
 

@@ -10,6 +10,7 @@ swift_library(
     module_name = "SSEService",
     deps = [
         "//Sources/EventStream",
+        "//Sources/Connection",
     ],
     visibility = ["//visibility:public"],
 )
@@ -21,6 +22,7 @@ docc_archive(
     catalog = glob(["*.docc/**"], allow_empty = True),
     deps = [
         "//Sources/EventStream:EventStreamDocumentation",
+        "//Sources/Connection:ConnectionDocumentation",
     ],
     tags = ["manual"],
     visibility = ["//visibility:public"],

@@ -14,24 +14,32 @@ let bazelFiles = ["BUILD.bazel"]
 let products: [Product] = [
     .library(name: "SSEService", targets: ["SSEService"]),
     .library(name: "EventStream", targets: ["EventStream"]),
+    .library(name: "Connection", targets: ["Connection"]),
 ]
 
 let dependencies: [Package.Dependency] = [
     .package(url: "https://github.com/x-sheep/swift-property-based", from: "2.0.1"),
     .package(url: "https://github.com/Tyler-Keith-Thompson/SwiftPRNG", from: "0.0.1"),
+    .package(url: "https://github.com/Kolos65/Mockable", .upToNextMinor(from: "0.6.5")),
+    .package(url: "https://github.com/Tyler-Keith-Thompson/DependencyInjection", from: "1.0.23"),
+    .package(url: "https://github.com/apple/swift-http-types", from: "1.8.0"),
+    .package(url: "https://github.com/swift-server/async-http-client", from: "1.37.1"),
 ]
 
 let targets: [Target] = [
     // Server-Sent Events
     .target(name: "EventStream", exclude: bazelFiles),
+    // Networking
+    .target(name: "Connection", dependencies: [.product(name: "HTTPTypes", package: "swift-http-types"), .product(name: "DependencyInjection", package: "dependencyinjection"), .product(name: "Mockable", package: "mockable"), .product(name: "AsyncHTTPClient", package: "async-http-client")], exclude: bazelFiles, swiftSettings: [.define("MOCKING", .when(configuration: .debug))]),
 
     // Umbrella: `import SSEService` imports every module.
-    .target(name: "SSEService", dependencies: ["EventStream"], exclude: bazelFiles),
+    .target(name: "SSEService", dependencies: ["EventStream", "Connection"], exclude: bazelFiles),
 
     // Shared fixtures (data only) for every test target.
     .target(name: "SSEServiceTestSupport", path: "Tests/SSEServiceTestSupport", exclude: bazelFiles),
 
     .testTarget(name: "EventStreamTests", dependencies: ["EventStream", "SSEServiceTestSupport", .product(name: "PropertyBased", package: "swift-property-based"), .product(name: "Generators", package: "swiftprng"), .product(name: "Sampling", package: "swiftprng")], exclude: bazelFiles),
+    .testTarget(name: "ConnectionTests", dependencies: ["Connection", "SSEServiceTestSupport", .product(name: "HTTPTypes", package: "swift-http-types"), .product(name: "DependencyInjection", package: "dependencyinjection"), .product(name: "Mockable", package: "mockable"), .product(name: "PropertyBased", package: "swift-property-based")], exclude: bazelFiles),
     .testTarget(name: "SSEServiceTests", dependencies: ["SSEService"], exclude: bazelFiles),
 ]
 
