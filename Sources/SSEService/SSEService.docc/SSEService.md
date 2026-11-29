@@ -8,6 +8,8 @@ A Server-Sent Events client that delivers each event of a `text/event-stream` re
 
 ``/Connection`` holds `HTTPTransport`, the seam that sends an HTTP request and streams back its response, and `StreamingResponse`, the response's head and its body's chunks as they arrive.
 
+``/ServerSentEvents`` holds `EventSource`, the client that sends a request and delivers its `text/event-stream` response as events, each as soon as it arrives, and `EventSourceError`, why a stream ended early. Resolve it from `Container.eventSource`.
+
 `import SSEService` imports every module. Each module also has its own documentation and can be
 imported on its own.
 
@@ -24,3 +26,4 @@ print(event.type)  // message
 
 - ``/EventStream``
 - ``/Connection``
+- ``/ServerSentEvents``

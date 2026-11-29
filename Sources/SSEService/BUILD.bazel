@@ -11,6 +11,7 @@ swift_library(
     deps = [
         "//Sources/EventStream",
         "//Sources/Connection",
+        "//Sources/ServerSentEvents",
     ],
     visibility = ["//visibility:public"],
 )
@@ -23,6 +24,7 @@ docc_archive(
     deps = [
         "//Sources/EventStream:EventStreamDocumentation",
         "//Sources/Connection:ConnectionDocumentation",
+        "//Sources/ServerSentEvents:ServerSentEventsDocumentation",
     ],
     tags = ["manual"],
     visibility = ["//visibility:public"],

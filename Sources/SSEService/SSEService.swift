@@ -4,3 +4,4 @@
 
 @_exported import EventStream
 @_exported import Connection
+@_exported import ServerSentEvents

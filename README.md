@@ -42,6 +42,7 @@ print(event.type)  // message
 |---|---|
 | `EventStream` | `Event`, one event of a `text/event-stream` response, `EventStreamParser`, which reads a stream's bytes into events chunk by chunk, and `events`, which turns any asynchronous sequence of byte chunks into its events |
 | `Connection` | `HTTPTransport`, the seam that sends an HTTP request and streams back its response, and `StreamingResponse`, the head and the body's chunks as they arrive |
+| `ServerSentEvents` | `EventSource`, the client that sends a request and delivers its `text/event-stream` response as events, with `get`, `post`, `put`, `patch` and `delete` shortcuts, and `EventSourceError`, why a stream ended early |
 
 ## Development
 

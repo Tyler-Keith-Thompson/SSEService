@@ -1,0 +1,26 @@
+// Flat cases that mirror TransportError's, rather than a `transport(TransportError)` case, because
+// errors here are payload-free (AGENTS.md, Errors), and a single `catch` stays exhaustive over one
+// enum. Throwing TransportError and this type side by side isn't possible under typed throws. The
+// transport's `cancelled` has no mirror: cancellation ends the sequence instead (see
+// EventSourceSequence).
+/// Why an ``EventSourceSequence`` ended before its stream did.
+public enum EventSourceError: Error {
+    /// The response's status isn't 200 OK. The stream isn't retried.
+    case unexpectedStatus
+    /// The response's `Content-Type` is missing, or its media type isn't `text/event-stream`. The
+    /// stream isn't retried.
+    case unexpectedContentType
+    /// The connection to the server couldn't be opened, or closed before the response was complete.
+    case connectionFailed
+    /// Opening the connection, its TLS or proxy handshake, or a read or write on it took longer
+    /// than the transport allows.
+    case timedOut
+    /// The request can't be sent: its scheme isn't `http` or `https`, it has no authority, or its
+    /// URL or header fields aren't valid.
+    case invalidRequest
+    /// The server redirected the request more times than the transport follows, or back to a URL it
+    /// had already visited.
+    case tooManyRedirects
+    /// The server's response isn't valid HTTP.
+    case invalidResponse
+}

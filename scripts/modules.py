@@ -133,6 +133,8 @@ MODULES = [
     ("EventStream", "Server-Sent Events", "Event and the text/event-stream parser that produces it.", []),
     # Networking
     ("Connection", "Networking", "The HTTP transport seam: a request in, the response head and its body's chunks out.", ["swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "async-http-client/AsyncHTTPClient", "swift-nio/NIOCore", "swift-nio/NIOHTTP1"]),
+    # Server-Sent Events, over the network
+    ("ServerSentEvents", "Server-Sent Events", "EventSource, the client that sends a request and delivers its text/event-stream response as events.", ["EventStream", "Connection", "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable"]),
 ]
 
 # Modules only iOS builds: SwiftUI views and what they draw with. Bazel builds them for the
@@ -237,6 +239,7 @@ EXECUTABLES = [
 TEST_TARGETS = [
     ("EventStreamTests", ["EventStream", TEST_SUPPORT, "swift-property-based/PropertyBased", "swiftprng/Generators", "swiftprng/Sampling"]),
     ("ConnectionTests", ["Connection", TEST_SUPPORT, "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "swift-property-based/PropertyBased", "async-http-client/AsyncHTTPClient", "swift-nio/NIOCore", "swift-nio/NIOPosix", "swift-nio/NIOHTTP1"]),
+    ("ServerSentEventsTests", ["ServerSentEvents", "EventStream", "Connection", TEST_SUPPORT, "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "swift-property-based/PropertyBased"]),
     (f"{PROJECT}Tests", [PROJECT]),
 ]
 
