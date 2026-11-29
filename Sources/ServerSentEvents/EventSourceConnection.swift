@@ -3,13 +3,15 @@ import Connection
 import EventStream
 import Foundation
 import HTTPTypes
+import Logging
 
 /// The events of one request's responses, read from the transport as an event source reads its
 /// connection: the request is sent at the first `next()`, the response is checked, and its body's
 /// chunks go through an ``EventStreamParser`` as they arrive. When the body ends or the connection
 /// drops, it waits as its ``ReconnectionStrategy`` says and sends the request again, with the last
 /// event ID in `Last-Event-ID`. Before every send, its request modifiers run in turn on that
-/// request.
+/// request. It logs each connect and reconnect, each stream that opens, and the failure that ends
+/// it, to its logger.
 struct EventSourceConnection: AsyncSequence, Sendable {
     typealias Element = Event
     typealias Failure = EventSourceError
@@ -17,6 +19,8 @@ struct EventSourceConnection: AsyncSequence, Sendable {
     let transport: any HTTPTransport
     /// The clock the waits between connections run on.
     let clock: AnyClock<Duration>
+    /// Where the connection's lifecycle is logged.
+    let logger: Logger
     /// The request as given, with the event stream's `Accept` and `Cache-Control` fields.
     let request: HTTPRequest
     let body: [UInt8]?
@@ -27,6 +31,7 @@ struct EventSourceConnection: AsyncSequence, Sendable {
     init(
         transport: any HTTPTransport,
         clock: AnyClock<Duration>,
+        logger: Logger,
         request: HTTPRequest,
         body: [UInt8]?,
         strategy: any ReconnectionStrategy = .reconnectionTime,
@@ -34,6 +39,7 @@ struct EventSourceConnection: AsyncSequence, Sendable {
     ) {
         self.transport = transport
         self.clock = clock
+        self.logger = logger
         self.request = request.askingForEventStream
         self.body = body
         self.strategy = strategy
@@ -42,13 +48,13 @@ struct EventSourceConnection: AsyncSequence, Sendable {
 
     /// The same connection, reconnecting as another strategy says.
     func reconnecting(with strategy: some ReconnectionStrategy) -> EventSourceConnection {
-        EventSourceConnection(transport: transport, clock: clock, request: request, body: body, strategy: strategy, requestModifiers: requestModifiers)
+        EventSourceConnection(transport: transport, clock: clock, logger: logger, request: request, body: body, strategy: strategy, requestModifiers: requestModifiers)
     }
 
     /// The same connection, with one more modifier run on the request before each send, after the
     /// ones it already has.
     func modifyingRequest(_ modify: @escaping @Sendable (HTTPRequest) async throws -> HTTPRequest) -> EventSourceConnection {
-        EventSourceConnection(transport: transport, clock: clock, request: request, body: body, strategy: strategy, requestModifiers: requestModifiers + [modify])
+        EventSourceConnection(transport: transport, clock: clock, logger: logger, request: request, body: body, strategy: strategy, requestModifiers: requestModifiers + [modify])
     }
 
     func makeAsyncIterator() -> AsyncIterator {
@@ -78,12 +84,16 @@ struct EventSourceConnection: AsyncSequence, Sendable {
         /// How many reconnects have been tried since a stream last delivered bytes, or since the
         /// first connection, if none has.
         private var attempts = 0
+        /// The request last sent, after its modifiers, which may change its URL; the request as
+        /// given until the first send. Logs name it, so a failure names what was sent.
+        private var sent: HTTPRequest
         /// The events of the last chunk not yet returned. One chunk can complete several events,
         /// and each `next()` returns one.
         private var pending = [Event]().makeIterator()
 
         fileprivate init(connection: EventSourceConnection) {
             self.connection = connection
+            sent = connection.request
             // Starting from the caller's own `Last-Event-ID`, a stream resumed from a saved ID
             // keeps resuming from it until the server sends another.
             parser = EventStreamParser(lastEventID: connection.request.headerFields[.lastEventID] ?? "")
@@ -111,7 +121,14 @@ struct EventSourceConnection: AsyncSequence, Sendable {
                 case .connecting:
                     let body: StreamingResponse.Body.AsyncIterator?
                     do throws(EventSourceError) {
-                        body = try await connection.open(lastEventID: parser.lastEventID)
+                        guard !Task.isCancelled,
+                              let request = try await connection.modified(connection.request.resuming(from: parser.lastEventID))
+                        else {
+                            close()
+                            return nil
+                        }
+                        sent = request
+                        body = try await connection.open(request, attempt: attempts)
                     } catch {
                         try reconnect(after: error)
                         continue
@@ -162,6 +179,7 @@ struct EventSourceConnection: AsyncSequence, Sendable {
             parser.finish()
             if let error, !error.isTransient {
                 close()
+                connection.logger.error("Event stream failed", metadata: sent.logMetadata(failure: error, attempt: attempts))
                 throw error
             }
             // Saturating, so a stream that fails for ever never traps on a 32-bit `Int`.
@@ -169,10 +187,13 @@ struct EventSourceConnection: AsyncSequence, Sendable {
             guard let delay = strategy.delay(forAttempt: attempts, reconnectionTime: parser.reconnectionTime) else {
                 close()
                 if let error {
+                    connection.logger.error("Event stream failed", metadata: sent.logMetadata(failure: error, attempt: attempts))
                     throw error
                 }
+                connection.logger.debug("Event stream ended", metadata: sent.logMetadata(failure: nil, attempt: attempts))
                 return
             }
+            connection.logger.debug("Reconnecting in \(delay)", metadata: sent.logMetadata(failure: error, attempt: attempts))
             state = .waiting(delay)
         }
 
@@ -185,17 +206,16 @@ struct EventSourceConnection: AsyncSequence, Sendable {
 }
 
 extension EventSourceConnection {
-    /// Sends the request, with a last event ID and then its modifiers' changes, and returns the body
-    /// of a response that is an event stream, or `nil` when the task is cancelled first.
+    /// Sends a request and returns the body of a response that is an event stream, or `nil` when
+    /// the task is cancelled.
     ///
-    /// - Parameter lastEventID: The ID to send in `Last-Event-ID`, or empty to send none.
-    /// - Throws: ``EventSourceError/requestModificationFailed`` when a modifier throws,
-    ///   ``EventSourceError/unexpectedStatus`` or ``EventSourceError/unexpectedContentType`` for a
-    ///   response that isn't one, and the transport's failure otherwise.
-    fileprivate func open(lastEventID: String) async throws(EventSourceError) -> StreamingResponse.Body.AsyncIterator? {
-        guard !Task.isCancelled, let request = try await modified(request.resuming(from: lastEventID)) else {
-            return nil
-        }
+    /// - Parameters:
+    ///   - request: The request to send, with its last event ID and its modifiers' changes.
+    ///   - attempt: How many reconnects in a row this send is, or 0 for the first connection.
+    /// - Throws: ``EventSourceError/unexpectedStatus`` or ``EventSourceError/unexpectedContentType``
+    ///   for a response that isn't one, and the transport's failure otherwise.
+    fileprivate func open(_ request: HTTPRequest, attempt: Int) async throws(EventSourceError) -> StreamingResponse.Body.AsyncIterator? {
+        logger.debug("Connecting", metadata: request.logMetadata(failure: nil, attempt: attempt))
         let response: StreamingResponse
         do throws(TransportError) {
             response = try await transport.send(request, body: body)
@@ -206,11 +226,15 @@ extension EventSourceConnection {
             throw error
         }
         guard response.head.status == .ok else {
+            // The status, which the error doesn't carry, at debug; the error that ends the stream
+            // is logged where it does.
+            logger.debug("Unexpected status", metadata: ["http.response.status_code": "\(response.head.status.code)"])
             throw .unexpectedStatus
         }
         guard response.head.isEventStream else {
             throw .unexpectedContentType
         }
+        logger.info("Event stream opened", metadata: request.logMetadata(failure: nil, attempt: attempt))
         return response.body.makeAsyncIterator()
     }
 }
@@ -265,6 +289,24 @@ extension HTTPRequest {
         request.headerFields[.accept] = "text/event-stream"
         request.headerFields[.cacheControl] = "no-cache"
         return request
+    }
+}
+
+extension HTTPRequest {
+    /// The request's log metadata (its method, scheme, host, port and path, never its header fields
+    /// or query), with the attempt and the failure, if any.
+    ///
+    /// - Parameters:
+    ///   - failure: Why the connection ended, or `nil` when it didn't fail.
+    ///   - attempt: How many reconnects in a row this is, or 0 for the first connection.
+    fileprivate func logMetadata(failure: EventSourceError?, attempt: Int) -> Logger.Metadata {
+        var metadata = logMetadata
+        // OpenTelemetry's name for the number of times a request has been sent again.
+        metadata["http.request.resend_count"] = "\(attempt)"
+        if let failure {
+            metadata["error.type"] = "\(failure)"
+        }
+        return metadata
     }
 }
 

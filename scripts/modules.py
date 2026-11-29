@@ -55,6 +55,9 @@ PACKAGES = [
     ("swift-nio", "https://github.com/apple/swift-nio.git", "2.100.0"),
     # AnyClock, the type of the clock the reconnection waits on, and TestClock for its tests.
     ("swift-clocks", "https://github.com/pointfreeco/swift-clocks", "1.1.1"),
+    # Logger, which the transport and the event source log through and hand to AsyncHTTPClient;
+    # callers register their own (Container.eventSourceLogger) with whatever LogHandler they use.
+    ("swift-log", "https://github.com/apple/swift-log.git", "1.17.2"),
 ]
 
 # Packages that only Apple platforms build (Objective-C, or wrappers of Apple frameworks), by
@@ -137,9 +140,9 @@ MODULES = [
     # Server-Sent Events
     ("EventStream", "Server-Sent Events", "Event and the text/event-stream parser that produces it.", []),
     # Networking
-    ("Connection", "Networking", "The HTTP transport seam: a request in, the response head and its body's chunks out.", ["swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "async-http-client/AsyncHTTPClient", "swift-nio/NIOCore", "swift-nio/NIOHTTP1"]),
+    ("Connection", "Networking", "The HTTP transport seam: a request in, the response head and its body's chunks out.", ["swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "async-http-client/AsyncHTTPClient", "swift-nio/NIOCore", "swift-nio/NIOHTTP1", "swift-log/Logging"]),
     # Server-Sent Events, over the network
-    ("ServerSentEvents", "Server-Sent Events", "EventSource, the client that sends a request and delivers its text/event-stream response as events.", ["EventStream", "Connection", "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "swift-clocks/Clocks", "swiftprng/Sampling"]),
+    ("ServerSentEvents", "Server-Sent Events", "EventSource, the client that sends a request and delivers its text/event-stream response as events.", ["EventStream", "Connection", "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "swift-clocks/Clocks", "swiftprng/Sampling", "swift-log/Logging"]),
 ]
 
 # Modules only iOS builds: SwiftUI views and what they draw with. Bazel builds them for the
@@ -243,8 +246,8 @@ EXECUTABLES = [
 # holds tests. (name, dependencies)
 TEST_TARGETS = [
     ("EventStreamTests", ["EventStream", TEST_SUPPORT, "swift-property-based/PropertyBased", "swiftprng/Generators", "swiftprng/Sampling"]),
-    ("ConnectionTests", ["Connection", TEST_SUPPORT, "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "swift-property-based/PropertyBased", "async-http-client/AsyncHTTPClient", "swift-nio/NIOCore", "swift-nio/NIOPosix", "swift-nio/NIOHTTP1"]),
-    ("ServerSentEventsTests", ["ServerSentEvents", "EventStream", "Connection", TEST_SUPPORT, "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "swift-property-based/PropertyBased", "swiftprng/Generators", "swift-clocks/Clocks"]),
+    ("ConnectionTests", ["Connection", TEST_SUPPORT, "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "swift-property-based/PropertyBased", "async-http-client/AsyncHTTPClient", "swift-nio/NIOCore", "swift-nio/NIOPosix", "swift-nio/NIOHTTP1", "swift-log/Logging"]),
+    ("ServerSentEventsTests", ["ServerSentEvents", "EventStream", "Connection", TEST_SUPPORT, "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "swift-property-based/PropertyBased", "swiftprng/Generators", "swift-clocks/Clocks", "swift-log/Logging"]),
     (f"{PROJECT}Tests", [PROJECT]),
 ]
 

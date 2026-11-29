@@ -10,6 +10,7 @@ import DependencyInjection
 import EventStream
 import Foundation
 import HTTPTypes
+import Logging
 import Mockable
 import ServerSentEvents
 import Testing
@@ -39,6 +40,7 @@ struct EventSourceTests {
             Container.httpTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.eventSource()
 
             var actual: [Event] = []
@@ -63,6 +65,7 @@ struct EventSourceTests {
             Container.httpTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.eventSource()
             var iterator = sut.events(for: request, body: nil).makeAsyncIterator()
             continuation.yield(Array("data: x\n\n".utf8))
@@ -90,6 +93,7 @@ struct EventSourceTests {
             Container.httpTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.eventSource()
 
             var actualEvents: [Event] = []
@@ -127,6 +131,7 @@ struct EventSourceTests {
             Container.httpTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.eventSource()
 
             var actualEvents: [Event] = []
@@ -159,6 +164,7 @@ struct EventSourceTests {
             Container.httpTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.eventSource()
 
             var actual: EventSourceError?
@@ -191,6 +197,7 @@ struct EventSourceTests {
             Container.httpTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.eventSource()
 
             var actual: [Event] = []
@@ -228,6 +235,7 @@ struct EventSourceTests {
             Container.httpTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.eventSource()
 
             for try await _ in sut.events(for: request, body: nil).reconnecting(with: .never) {}
@@ -253,6 +261,7 @@ struct EventSourceTests {
             Container.httpTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.eventSource()
 
             for try await _ in sut.post(url, body: expectedBody).reconnecting(with: .never) {}
@@ -293,6 +302,7 @@ struct EventSourceTests {
             Container.httpTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = try #require(shortcut(of: Container.eventSource())).reconnecting(with: .never)
 
             for try await _ in sut {}
@@ -314,6 +324,7 @@ struct EventSourceTests {
             Container.httpTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.eventSource().events(for: request, body: nil).reconnecting(with: .never)
             var iterator = sut.makeAsyncIterator()
 
@@ -342,6 +353,7 @@ struct EventSourceTests {
             Container.httpTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.eventSource().events(for: request, body: nil).reconnecting(with: .never)
 
             var first: [Event] = []
@@ -374,6 +386,7 @@ struct EventSourceTests {
             Container.httpTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.eventSource()
             var iterator = sut.events(for: request, body: nil).reconnecting(with: .never).makeAsyncIterator()
 
@@ -405,6 +418,7 @@ struct EventSourceTests {
             Container.httpTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.eventSource()
 
             var actual: EventSourceError?
@@ -454,6 +468,7 @@ struct EventSourceTests {
             Container.httpTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.eventSource()
 
             var actualEvents: [Event] = []
@@ -487,6 +502,7 @@ struct EventSourceTests {
             Container.httpTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.eventSource().events(for: request, body: nil)
             let task = Task {
                 var iterator = sut.makeAsyncIterator()
@@ -540,6 +556,7 @@ struct EventSourceTests {
             Container.httpTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.eventSource().events(for: request, body: nil)
             let task = Task {
                 var actual: [Event] = []
@@ -572,6 +589,7 @@ struct EventSourceTests {
             Container.httpTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.eventSource().events(for: request, body: nil)
             let task = Task {
                 for await _ in gate {}
@@ -606,6 +624,7 @@ struct EventSourceTests {
             Container.httpTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.eventSource().events(for: request, body: nil)
             let task = Task {
                 var iterator = sut.makeAsyncIterator()

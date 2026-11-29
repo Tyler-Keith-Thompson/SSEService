@@ -9,6 +9,7 @@ import Connection
 import DependencyInjection
 import EventStream
 import HTTPTypes
+import Logging
 import Mockable
 import ServerSentEvents
 import Synchronization
@@ -48,6 +49,7 @@ struct EventSourceRequestModifierTests {
             Container.httpTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.eventSource().events(for: request, body: nil).modifyingRequest { request in
                 var request = request
                 request.headerFields[token] = "secret"
@@ -121,6 +123,7 @@ struct EventSourceRequestModifierTests {
             Container.httpTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.eventSource().events(for: request, body: nil).modifyingRequest { request in
                 var request = request
                 request.headerFields[.authorization] = "Bearer \(tokens.next())"
@@ -158,6 +161,7 @@ struct EventSourceRequestModifierTests {
             Container.httpTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.eventSource().events(for: request, body: nil).modifyingRequest { _ in
                 throw TokenExpired()
             }
@@ -212,6 +216,7 @@ struct EventSourceRequestModifierTests {
             Container.httpTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.eventSource().events(for: request, body: nil).modifyingRequest { request in
                 guard calls.next() == 1 else { throw TokenExpired() }
                 return request
@@ -260,6 +265,7 @@ struct EventSourceRequestModifierTests {
             Container.httpTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.eventSource().events(for: request, body: nil)
                 .reconnecting(with: .never)
                 .modifyingRequest { request in
@@ -315,6 +321,7 @@ struct EventSourceRequestModifierTests {
             Container.httpTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             // Copies what it sees into X-Seen, so the sent request shows it, then replaces Accept.
             let sut = Container.eventSource().events(for: request, body: nil).modifyingRequest { request in
                 var request = request
@@ -376,6 +383,7 @@ struct EventSourceRequestModifierTests {
             Container.httpTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.eventSource().events(for: request, body: nil).modifyingRequest { _ in
                 throw CancellationError()
             }
@@ -408,6 +416,7 @@ struct EventSourceRequestModifierTests {
             Container.httpTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.eventSource().events(for: request, body: nil).modifyingRequest { _ in
                 start.yield()
                 for await _ in gate {}

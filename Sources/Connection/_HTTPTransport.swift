@@ -1,5 +1,7 @@
 import AsyncHTTPClient
+import DependencyInjection
 import HTTPTypes
+import Logging
 import NIOCore
 import NIOHTTP1
 
@@ -11,9 +13,12 @@ import NIOHTTP1
 /// The production ``HTTPTransport``, on AsyncHTTPClient.
 ///
 /// It owns its `HTTPClient`, and so its connection pool, and shuts the client down once neither it
-/// nor any body it returned is referenced.
+/// nor any body it returned is referenced. It logs to the container's `Container.eventSourceLogger`.
 final class _HTTPTransport: HTTPTransport {
     private let client: HTTPClient
+    // Resolved when the transport is built, in the container building it, as the transport itself
+    // is resolved once per container and used from any task.
+    @ConstructorInjected(Container.eventSourceLogger) fileprivate var logger: Logger
 
     init() {
         var configuration = HTTPClient.Configuration(
@@ -39,6 +44,19 @@ final class _HTTPTransport: HTTPTransport {
     }
 
     func send(_ request: HTTPRequest, body: [UInt8]?) async throws(TransportError) -> StreamingResponse {
+        do {
+            return try await response(to: request, body: body)
+        } catch {
+            // Debug, not error: the event source decides whether the failure ends the stream, and
+            // logs it if so. Cancellation isn't a failure.
+            if error != .cancelled {
+                logger.debug("Request failed", metadata: request.logMetadata.merging(["error.type": "\(error)"]) { $1 })
+            }
+            throw error
+        }
+    }
+
+    private func response(to request: HTTPRequest, body: [UInt8]?) async throws(TransportError) -> StreamingResponse {
         let clientRequest = try HTTPClientRequest(request, body: body)
         // A caller that is already cancelled sends nothing. Without this check, AsyncHTTPClient
         // would race its own cancellation against the connection attempt, and a refused
@@ -48,7 +66,7 @@ final class _HTTPTransport: HTTPTransport {
         do {
             // No deadline: AsyncHTTPClient's would also bound the body, which streams for as long as
             // the server keeps it open. The connect timeout bounds the wait for a connection.
-            response = try await client.execute(clientRequest, deadline: .distantFuture)
+            response = try await client.execute(clientRequest, deadline: .distantFuture, logger: logger.cappedForAsyncHTTPClient)
         } catch {
             // Cancellation reaches AsyncHTTPClient as whatever error it ended the request with
             // (a closed connection, say), so a cancelled task's failure is reported as cancelled.
@@ -58,6 +76,22 @@ final class _HTTPTransport: HTTPTransport {
             head: try HTTPResponse(response),
             body: StreamingResponse.Body(Chunks(base: response.body, transport: self))
         )
+    }
+}
+
+extension Logger {
+    // AsyncHTTPClient logs every response part it reads at trace, the head's header values and the
+    // body's bytes (event data) included, and nothing at debug or above that holds either. Through
+    // the documented level setter, which a LogHandler must keep to the one Logger it is set on,
+    // rather than a LogHandler wrapping the caller's that drops trace messages: that would be a
+    // second handler to keep up with swift-log's protocol. A handler with a process-wide level
+    // override that ignores the setter would let trace through.
+    /// The logger at `debug`, or at its own level when that is higher.
+    fileprivate var cappedForAsyncHTTPClient: Logger {
+        guard logLevel < .debug else { return self }
+        var logger = self
+        logger.logLevel = .debug
+        return logger
     }
 }
 
@@ -126,7 +160,12 @@ private struct Chunks: AsyncSequence, Sendable {
                 }
                 return Array(buffer.readableBytesView)
             } catch {
-                throw Task.isCancelled ? .cancelled : TransportError(error)
+                let error = Task.isCancelled ? TransportError.cancelled : TransportError(error)
+                // Debug, as for a send: the event source decides whether the stream ends.
+                if error != .cancelled {
+                    transport.logger.debug("Response body failed", metadata: ["error.type": "\(error)"])
+                }
+                throw error
             }
         }
 

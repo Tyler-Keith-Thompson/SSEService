@@ -7,6 +7,7 @@ import Connection
 import DependencyInjection
 import EventStream
 import HTTPTypes
+import Logging
 import Mockable
 import PropertyBased
 import ServerSentEvents
@@ -72,6 +73,7 @@ struct EventSourcePropertyTests {
                 Container.httpTransport.register { mock }
                 Container.eventSourceClock.register { AnyClock(TestClock()) }
                 Container.eventSource.useProduction()
+                Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
                 let sut = Container.eventSource()
 
                 var actual: [Event] = []

@@ -9,6 +9,7 @@
 import Connection
 import DependencyInjection
 import HTTPTypes
+import Logging
 import NIOCore
 import NIOHTTP1
 import NIOPosix
@@ -64,6 +65,7 @@ struct ProductionHTTPTransportTests {
 
         try await withTestContainer {
             Container.httpTransport.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.httpTransport()
 
             async let sent = sut.send(request, body: nil)
@@ -141,6 +143,7 @@ struct ProductionHTTPTransportTests {
 
         try await withTestContainer {
             Container.httpTransport.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.httpTransport()
 
             async let sent = sut.send(request, body: requestBody)
@@ -217,6 +220,7 @@ struct ProductionHTTPTransportTests {
 
         try await withTestContainer {
             Container.httpTransport.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let transport = Container.httpTransport()
             async let sent = transport.send(request, body: nil)
             var serverRequests = requests.makeAsyncIterator()
@@ -280,6 +284,7 @@ struct ProductionHTTPTransportTests {
 
         try await withTestContainer {
             Container.httpTransport.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let transport = Container.httpTransport()
             async let sent = transport.send(request, body: nil)
             var serverRequests = requests.makeAsyncIterator()
@@ -317,6 +322,7 @@ struct ProductionHTTPTransportTests {
 
         await withTestContainer {
             Container.httpTransport.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let transport = Container.httpTransport()
             let sut = Task { () async throws -> StreamingResponse in
                 withUnsafeCurrentTask { $0?.cancel() }
@@ -391,6 +397,7 @@ struct ProductionHTTPTransportTests {
 
         try await withTestContainer {
             Container.httpTransport.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.httpTransport()
 
             async let sent = sut.send(request, body: nil)
@@ -421,6 +428,7 @@ struct ProductionHTTPTransportTests {
 
         await withTestContainer {
             Container.httpTransport.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.httpTransport()
 
             var actual: TransportError?
@@ -471,6 +479,7 @@ struct ProductionHTTPTransportTests {
 
         try await withTestContainer {
             Container.httpTransport.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.httpTransport()
 
             async let sent = sut.send(request, body: nil)
@@ -527,6 +536,7 @@ struct ProductionHTTPTransportTests {
 
         await withTestContainer {
             Container.httpTransport.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.httpTransport()
 
             var actual: TransportError?
@@ -566,6 +576,7 @@ struct ProductionHTTPTransportTests {
 
         await withTestContainer {
             Container.httpTransport.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.httpTransport()
 
             var actual: TransportError?
@@ -587,6 +598,7 @@ struct ProductionHTTPTransportTests {
 
         await withTestContainer {
             Container.httpTransport.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.httpTransport()
 
             var actual: TransportError?
@@ -607,6 +619,7 @@ struct ProductionHTTPTransportTests {
 
         await withTestContainer {
             Container.httpTransport.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.httpTransport()
 
             var actual: TransportError?
@@ -627,6 +640,7 @@ struct ProductionHTTPTransportTests {
 
         await withTestContainer {
             Container.httpTransport.useProduction()
+            Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
             let sut = Container.httpTransport()
 
             var actual: TransportError?
