@@ -76,7 +76,10 @@ APPLE_ONLY_TESTS = []
 # test host and .bazelrc's simulator settings, which the app type, --ios and --simulator ship. A
 # target in PERFORMANCE_TESTS too takes only its debug tests into the simulator; its Performance/
 # tests stay on the Mac and Linux.
-SIMULATOR_TESTS = []
+# This project: the library holds no platform-specific code, but it runs on every Apple platform
+# and its transport's NIO sockets behave differently on the iOS family, so every test target runs
+# in each simulator and builds for each device (watchOS's 32-bit arm64_32 included).
+SIMULATOR_TESTS = ["EventStreamTests", "ConnectionTests", "ServerSentEventsTests"]
 
 # Test targets that also run in the watchOS, tvOS or visionOS simulator, by name: tests of a library
 # module that holds code for that platform alone (`#if os(watchOS)`, `os(tvOS)`, `os(visionOS)`).
@@ -88,9 +91,9 @@ SIMULATOR_TESTS = []
 # !os(visionOS)`, as none of those has them. Needs tools/<platform> and tools/apple_simulator, which
 # --watchos, --tvos and --visionos ship. A target in PERFORMANCE_TESTS too takes only its debug
 # tests into the simulator.
-WATCH_SIMULATOR_TESTS = ["EventStreamTests"]
-TVOS_SIMULATOR_TESTS = ["EventStreamTests"]
-VISIONOS_SIMULATOR_TESTS = ["EventStreamTests"]
+WATCH_SIMULATOR_TESTS = ["EventStreamTests", "ConnectionTests", "ServerSentEventsTests"]
+TVOS_SIMULATOR_TESTS = ["EventStreamTests", "ConnectionTests", "ServerSentEventsTests"]
+VISIONOS_SIMULATOR_TESTS = ["EventStreamTests", "ConnectionTests", "ServerSentEventsTests"]
 # Of the test targets in TVOS_SIMULATOR_TESTS and VISIONOS_SIMULATOR_TESTS, those whose tests run
 # inside a host app (tools/<platform>:test_host) rather than hostless: tests of code that needs a
 # running application or a scene (UIApplication.shared, connectedScenes, a window). A hosted run goes

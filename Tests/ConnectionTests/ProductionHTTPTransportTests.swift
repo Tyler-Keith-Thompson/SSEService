@@ -199,7 +199,11 @@ struct ProductionHTTPTransportTests {
         let server = try await ServerBootstrap(group: MultiThreadedEventLoopGroup.singleton)
             .childChannelInitializer { channel in
                 channel.eventLoop.makeCompletedFuture {
-                    try channel.pipeline.syncOperations.configureHTTPServerPipeline()
+                    // Without pipelining assistance, so the server keeps reading while its response is
+                    // open: off macOS (iOS, tvOS, watchOS and visionOS) NIOPosix learns of the client's
+                    // close only by reading it, and the pipelining handler holds reads until the
+                    // response ends, so channelInactive would never come.
+                    try channel.pipeline.syncOperations.configureHTTPServerPipeline(withPipeliningAssistance: false)
                     try channel.pipeline.syncOperations.addHandler(Handler(requests: requestsContinuation, closed: closedContinuation))
                 }
             }
