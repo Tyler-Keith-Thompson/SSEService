@@ -4,7 +4,7 @@ A Server-Sent Events client that delivers each event of a `text/event-stream` re
 
 ## Overview
 
-``/EventStream`` holds `Event`, a value with one event's type, data, ID and reconnection interval, and `EventStreamParser`, which reads `text/event-stream` bytes into events by the WHATWG rules.
+``/EventStream`` holds `Event`, a value with one event's type, data, ID and reconnection interval, `EventStreamParser`, which reads `text/event-stream` bytes into events by the WHATWG rules as they arrive, and `AsyncEventSequence`, the `events` of any asynchronous sequence of byte chunks.
 
 `import SSEService` imports every module. Each module also has its own documentation and can be
 imported on its own.

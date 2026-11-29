@@ -1,13 +1,20 @@
-/// Parses `text/event-stream` bytes into events, following the interpretation rules of the WHATWG
-/// HTML standard's "Server-sent events" section.
+/// Parses `text/event-stream` bytes into events as they arrive, following the interpretation rules
+/// of the WHATWG HTML standard's "Server-sent events" section.
 ///
-/// A parser holds the state an event source keeps between streams: the last event ID and the
-/// reconnection time. Each call to ``parse(_:)`` reads one complete stream.
+/// Feed a stream to ``parse(_:)`` in chunks of any size, split anywhere: each call returns the
+/// events its bytes complete, as soon as their dispatching blank line arrives. A line cut off by
+/// the end of a chunk, a multi-byte character split between chunks and a byte order mark spread
+/// over the first chunks are held until the rest comes. ``finish()`` ends the stream, so the next
+/// chunk starts a new one.
+///
+/// A parser also holds the state an event source keeps between streams: the last event ID and the
+/// reconnection time.
 ///
 /// ```swift
 /// var parser = EventStreamParser()
-/// let events = parser.parse(Array("data: hello\n\n".utf8))
-/// events  // [Event(data: "hello")]
+/// parser.parse(Array("data: hel".utf8))  // []
+/// parser.parse(Array("lo\n\n".utf8))     // [Event(data: "hello")]
+/// parser.finish()
 /// ```
 public struct EventStreamParser: Hashable, Sendable {
     /// The last event ID: the value of the most recent `id:` field before a blank line, or empty
@@ -17,40 +24,112 @@ public struct EventStreamParser: Hashable, Sendable {
     /// set one.
     public private(set) var reconnectionTime: Duration?
 
+    /// The bytes of the line not yet ended, or, at the start of a stream, the part of a byte order
+    /// mark seen so far.
+    private var line: [UInt8] = []
+    /// The event being built since the last blank line.
+    private var block = Block(lastEventID: "")
+    /// Whether the last line ended at a CR, so a LF that starts the next chunk belongs to it.
+    private var skipsLineFeed = false
+    /// Whether the stream's first bytes may still be a byte order mark.
+    private var isAtStreamStart = true
+
     /// A parser with no last event ID and no reconnection time.
     public init() {}
 
-    /// The events of one complete stream, in the order they appear.
+    /// Reads the next chunk of the stream, returning the events it completes, in order.
     ///
     /// The bytes are decoded as UTF-8, with invalid sequences replaced by U+FFFD and one leading
-    /// byte order mark removed. A line ends at CR, LF or CRLF. A blank line dispatches the event
-    /// built since the previous one, unless it has no `data:` field. Input after the last blank
-    /// line is discarded, as at the end of a stream.
+    /// byte order mark removed. A line ends at CR, LF or CRLF; a CR ends its line at once, and a
+    /// LF right after it, even at the start of the next chunk, ends nothing more. A blank line
+    /// dispatches the event built since the previous one, unless it has no `data:` field. Bytes
+    /// after the chunk's last line terminator are kept for the next chunk.
     ///
-    /// - Parameter bytes: The whole stream, as UTF-8.
-    /// - Returns: The events dispatched, in order.
-    /// - Complexity: O(*n*), where *n* is the number of bytes.
-    public mutating func parse(_ bytes: some Collection<UInt8>) -> [Event] {
-        var block = Block(lastEventID: "")
+    /// - Parameter chunk: The next bytes of the stream, as UTF-8. It may be empty.
+    /// - Returns: The events dispatched by this chunk's blank lines, in order.
+    /// - Complexity: O(*n*), where *n* is the number of bytes in the chunk and the line it
+    ///   continues.
+    public mutating func parse(_ chunk: some Collection<UInt8>) -> [Event] {
+        var rest = chunk[...]
+        if isAtStreamStart {
+            consumeByteOrderMark(from: &rest)
+        }
         var events: [Event] = []
-        for line in Lines(bytes.droppingByteOrderMark) {
+        while true {
+            if skipsLineFeed, let first = rest.first {
+                skipsLineFeed = false
+                if first == .lineFeed { rest = rest.dropFirst() }
+            }
+            guard let end = rest.firstIndex(where: \.isLineTerminator) else { break }
+            // A line that lies wholly in this chunk is read in place; only one that began in an
+            // earlier chunk is copied into `line` first.
+            let event: Event?
             if line.isEmpty {
-                lastEventID = block.lastEventID
-                if let event = block.event {
-                    events.append(event)
-                }
-                block = Block(lastEventID: block.lastEventID)
-            } else if let retry = block.process(line) {
-                reconnectionTime = retry
+                event = interpret(rest[..<end])
+            } else {
+                line.append(contentsOf: rest[..<end])
+                event = interpret(line)
+                line.removeAll(keepingCapacity: true)
+            }
+            if let event { events.append(event) }
+            skipsLineFeed = rest[end] == .carriageReturn
+            rest = rest[rest.index(after: end)...]
+        }
+        line.append(contentsOf: rest)
+        return events
+    }
+
+    /// Ends the stream: discards the line not yet ended and the event not yet dispatched, so the
+    /// next chunk starts a new stream.
+    ///
+    /// ``lastEventID`` and ``reconnectionTime`` keep their values; the new stream's buffers start
+    /// empty.
+    ///
+    /// - Complexity: O(1).
+    public mutating func finish() {
+        line.removeAll(keepingCapacity: true)
+        block = Block(lastEventID: "")
+        skipsLineFeed = false
+        isAtStreamStart = true
+    }
+
+    /// Moves the bytes of a byte order mark at the stream's start from `rest` into `line`,
+    /// dropping the mark once it is whole.
+    ///
+    /// While the stream's bytes so far are a proper prefix of the mark, they wait in `line`, so a
+    /// mark split across chunks is still found. Once a byte departs from the mark, the bytes seen
+    /// stay in `line` as the start of the first line.
+    private mutating func consumeByteOrderMark<Bytes: Collection<UInt8>>(from rest: inout Bytes) where Bytes.SubSequence == Bytes {
+        while isAtStreamStart, let byte = rest.first {
+            guard byte == UInt8.byteOrderMark[line.count] else {
+                isAtStreamStart = false
+                return
+            }
+            line.append(rest.removeFirst())
+            if line.count == UInt8.byteOrderMark.count {
+                line.removeAll(keepingCapacity: true)
+                isAtStreamStart = false
             }
         }
-        return events
+    }
+
+    /// Applies one line without its terminator, returning the event a blank line dispatches.
+    private mutating func interpret(_ line: some Collection<UInt8>) -> Event? {
+        guard line.isEmpty else {
+            if let retry = block.process(line) {
+                reconnectionTime = retry
+            }
+            return nil
+        }
+        lastEventID = block.lastEventID
+        defer { block = Block(lastEventID: block.lastEventID) }
+        return block.event
     }
 }
 
 /// The buffers of the event being built: the spec's data, event type and last event ID buffers,
 /// and the `retry:` field seen since the last blank line.
-private struct Block {
+private struct Block: Hashable, Sendable {
     var lastEventID: String
     var type = ""
     var data = ""
@@ -64,7 +143,8 @@ private struct Block {
     }
 
     /// Applies one line that isn't blank, returning the reconnection time it sets, if any.
-    mutating func process(_ line: Slice<some Collection<UInt8>>) -> Duration? {
+    mutating func process(_ bytes: some Collection<UInt8>) -> Duration? {
+        let line = bytes[...]
         guard line.first != .colon else { return nil }
         let colon = line.firstIndex(of: .colon)
         let name = line[..<(colon ?? line.endIndex)]
@@ -92,45 +172,20 @@ private struct Block {
     }
 }
 
-/// The lines of a buffer, each without its terminator. A line ends at CR, LF or CRLF; text after
-/// the last terminator is not a line.
-private struct Lines<Base: Collection<UInt8>>: Sequence, IteratorProtocol {
-    let base: Base
-    var position: Base.Index
-
-    init(_ base: Base) {
-        self.base = base
-        self.position = base.startIndex
-    }
-
-    mutating func next() -> Slice<Base>? {
-        guard let end = base[position...].firstIndex(where: \.isLineTerminator) else { return nil }
-        let line = Slice(base: base, bounds: position ..< end)
-        position = base.index(after: end)
-        if base[end] == .carriageReturn, position != base.endIndex, base[position] == .lineFeed {
-            position = base.index(after: position)
-        }
-        return line
-    }
-}
-
 extension UInt8 {
     fileprivate static let null: UInt8 = 0x00
     fileprivate static let lineFeed: UInt8 = 0x0A
     fileprivate static let carriageReturn: UInt8 = 0x0D
     fileprivate static let space: UInt8 = 0x20
     fileprivate static let colon: UInt8 = 0x3A
+    /// U+FEFF in UTF-8.
+    fileprivate static let byteOrderMark: [UInt8] = [0xEF, 0xBB, 0xBF]
 
     fileprivate var isLineTerminator: Bool { self == .lineFeed || self == .carriageReturn }
     fileprivate var isASCIIDigit: Bool { (0x30 ... 0x39).contains(self) }
 }
 
 extension Collection<UInt8> {
-    /// The bytes without one leading UTF-8 byte order mark.
-    fileprivate var droppingByteOrderMark: SubSequence {
-        starts(with: [0xEF, 0xBB, 0xBF]) ? dropFirst(3) : self[...]
-    }
-
     /// The value of a `retry:` field: ASCII digits read in base ten, or `nil` when it is empty,
     /// holds anything else, or exceeds `Int64`.
     fileprivate var milliseconds: Int64? {

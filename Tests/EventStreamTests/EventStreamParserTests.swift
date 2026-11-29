@@ -51,7 +51,9 @@ struct EventStreamParserTests {
         var sut = EventStreamParser()
 
         let actual = sut.parse(once)
+        sut.finish()
         let actualTwice = sut.parse(twice)
+        sut.finish()
 
         #expect(actual == expected)
         #expect(actualTwice == expectedTwice)
@@ -86,6 +88,7 @@ struct EventStreamParserTests {
         var sut = EventStreamParser()
 
         let actual = sut.parse(input)
+        sut.finish()
 
         #expect(actual == expected)
     }
@@ -202,6 +205,7 @@ struct EventStreamParserTests {
         var sut = EventStreamParser()
 
         let actual = sut.parse(input)
+        sut.finish()
 
         #expect(actual == expected)
         #expect(sut.lastEventID == expectedLastEventID)
@@ -247,7 +251,11 @@ struct EventStreamParserTests {
         let expectedLastEventID = ""
         var sut = EventStreamParser()
 
-        let actual = inputs.flatMap { sut.parse($0) }
+        var actual: [Event] = []
+        for input in inputs {
+            actual += sut.parse(input)
+            sut.finish()
+        }
 
         #expect(actual == expected)
         #expect(sut.lastEventID == expectedLastEventID)
@@ -263,6 +271,7 @@ struct EventStreamParserTests {
         var sut = EventStreamParser()
 
         _ = sut.parse(first)
+        sut.finish()
         let actual = sut.parse(second)
 
         #expect(actual == expected)

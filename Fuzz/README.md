@@ -5,7 +5,7 @@ module, in their own package so the library never links the fuzzer runtime.
 
 | Target | Checks against |
 |---|---|
-| `FuzzEventStream` | Sequences of field changes (strings from a small alphabet with combining accents, an emoji and line feeds; IDs and retries set and cleared): every field matches the model after every change; an earlier copy unchanged; equality and hashing with an event rebuilt from the model |
+| `FuzzEventStream` | Sequences of field changes (strings from a small alphabet with combining accents, an emoji and line feeds; IDs and retries set and cleared): every field matches the model after every change; an earlier copy unchanged; equality and hashing with an event rebuilt from the model. Streams built from fragments that hit every parsing rule, fed to `EventStreamParser` in fuzz-chosen chunks: after every chunk, the events dispatched so far match `ParserModel` on the bytes so far; after `finish()`, the events, last event ID and reconnection time match |
 
 Each target reads its input as a sequence of small choices (`FuzzInput`): an operation and its
 arguments. Every byte string decodes, and a mutation of one byte changes one choice, so libFuzzer

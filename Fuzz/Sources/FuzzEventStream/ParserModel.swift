@@ -3,7 +3,9 @@
 // line interpreted with String operations. Streams are built from fragments that hit every rule
 // (each field, comments, colons, leading spaces, every line ending, NUL, BOMs, invalid UTF-8),
 // and several streams go through the same parser, so the state it keeps between them is checked
-// after each one.
+// after each one. Each stream reaches the parser in chunks of fuzz-chosen sizes, then finish(); after
+// each chunk the parser must have dispatched exactly the events the model finds in the bytes so
+// far, so no event waits for bytes after its blank line.
 
 import EventStream
 import FuzzSupport
@@ -88,7 +90,19 @@ extension FuzzEventStream {
         var model = ParserModel()
         while !input.isEmpty {
             let stream = (0 ..< input.int(in: 0 ... 24)).flatMap { _ in fragments[input.int(below: fragments.count)] }
-            let actual = parser.parse(stream)
+            // The stream goes to the parser in chunks of fuzz-chosen sizes, empty ones included;
+            // once the input runs out, the rest is one chunk.
+            var actual: [Event] = []
+            var offset = 0
+            while offset < stream.count {
+                let size = input.isEmpty ? stream.count - offset : min(input.int(in: 0 ... 8), stream.count - offset)
+                actual += parser.parse(stream[offset ..< offset + size])
+                offset += size
+                var prefixModel = model
+                let dispatched = prefixModel.parse(Array(stream[..<offset]))
+                check(actual == dispatched, "events \(actual) after \(offset) bytes, model \(dispatched) for \(stream)")
+            }
+            parser.finish()
             let expected = model.parse(stream)
             check(actual == expected, "events \(actual), model \(expected) for \(stream)")
             check(parser.lastEventID == model.lastEventID, "last event ID \(parser.lastEventID.debugDescription), model \(model.lastEventID.debugDescription)")
