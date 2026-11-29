@@ -2,11 +2,27 @@
 // test is self-contained. No test sleeps: an AsyncStream's continuation hands the sequence exactly
 // the events a test yields.
 
+import DependencyInjection
 import EventStream
+import Foundation
 import HTTPTypes
 import Mockable
 import ServerSentEvents
 import Testing
+
+/// A small consumer of the event source, as an app's feature would be: it resolves the event source
+/// from its factory and collects the headlines a feed streams.
+private struct NewsFeed {
+    @Injected(Container.eventSource) var eventSource: EventSource
+
+    func headlines(from url: URL) async throws(EventSourceError) -> [String] {
+        var headlines: [String] = []
+        for try await event in eventSource.get(url) where event.type == "headline" {
+            headlines.append(event.data)
+        }
+        return headlines
+    }
+}
 
 @Suite("EventSourceSequence", .timeLimit(.minutes(1)))
 struct EventSourceSequenceTests {
@@ -29,6 +45,32 @@ struct EventSourceSequenceTests {
 
         #expect(actual == expected)
         verify(sut).events(for: .value(request), body: .value(nil)).called(.once)
+    }
+
+    @Test("A MockEventSource registered on Container.eventSource replaces the event source in a consumer, whose get reaches the mock with a GET of the URL")
+    func mockReplacesEventSourceInConsumer() async throws {
+        let url = try #require(URL(string: "https://example.com/news"))
+        let expected = ["Markets rally", "Rain tomorrow"]
+        let (events, continuation) = AsyncStream<Event>.makeStream()
+        continuation.yield(Event(type: "headline", data: expected[0]))
+        continuation.yield(Event(type: "ping", data: ""))
+        continuation.yield(Event(type: "headline", data: expected[1]))
+        continuation.finish()
+        let mock = MockEventSource()
+        given(mock).events(for: .any, body: .any).willReturn(EventSourceSequence(events))
+        func isGet(_ sent: HTTPRequest) -> Bool {
+            sent.method == .get && sent.scheme == "https" && sent.authority == "example.com" && sent.path == "/news"
+        }
+
+        try await withTestContainer {
+            Container.eventSource.register { mock }
+            let sut = NewsFeed()
+
+            let actual = try await sut.headlines(from: url)
+
+            #expect(actual == expected)
+            verify(mock).events(for: .matching(isGet), body: .value(nil)).called(.once)
+        }
     }
 
     @Test("An empty base ends the sequence without an event")

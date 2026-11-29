@@ -72,7 +72,7 @@ struct EventSourceReconnectionTests {
         }
 
         try await withTestContainer {
-            Container.httpTransport.register { mock }
+            Container.eventSourceTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
@@ -128,7 +128,7 @@ struct EventSourceReconnectionTests {
         }
 
         try await withTestContainer {
-            Container.httpTransport.register { mock }
+            Container.eventSourceTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
@@ -186,7 +186,7 @@ struct EventSourceReconnectionTests {
         }
 
         try await withTestContainer {
-            Container.httpTransport.register { mock }
+            Container.eventSourceTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
@@ -251,7 +251,7 @@ struct EventSourceReconnectionTests {
         }
 
         try await withTestContainer {
-            Container.httpTransport.register { mock }
+            Container.eventSourceTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
@@ -308,7 +308,7 @@ struct EventSourceReconnectionTests {
         }
 
         try await withTestContainer {
-            Container.httpTransport.register { mock }
+            Container.eventSourceTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
@@ -345,7 +345,7 @@ struct EventSourceReconnectionTests {
         given(mock).send(.any, body: .any).willThrow(failure)
 
         try await withTestContainer {
-            Container.httpTransport.register { mock }
+            Container.eventSourceTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
@@ -380,7 +380,7 @@ struct EventSourceReconnectionTests {
         }
 
         try await withTestContainer {
-            Container.httpTransport.register { mock }
+            Container.eventSourceTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
@@ -438,7 +438,7 @@ struct EventSourceReconnectionTests {
         }
 
         try await withTestContainer {
-            Container.httpTransport.register { mock }
+            Container.eventSourceTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
@@ -523,7 +523,7 @@ struct EventSourceReconnectionTests {
         }
 
         try await withTestContainer {
-            Container.httpTransport.register { mock }
+            Container.eventSourceTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
@@ -605,7 +605,7 @@ struct EventSourceReconnectionTests {
         }
 
         try await withTestContainer {
-            Container.httpTransport.register { mock }
+            Container.eventSourceTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
@@ -665,7 +665,7 @@ struct EventSourceReconnectionTests {
         }
 
         try await withTestContainer {
-            Container.httpTransport.register { mock }
+            Container.eventSourceTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
@@ -721,7 +721,7 @@ struct EventSourceReconnectionTests {
         }
 
         try await withTestContainer {
-            Container.httpTransport.register { mock }
+            Container.eventSourceTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }

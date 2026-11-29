@@ -66,7 +66,7 @@ struct EventSourceTransportFailureTests {
         }
 
         try await withTestContainer {
-            Container.httpTransport.register { mock }
+            Container.eventSourceTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
@@ -116,7 +116,7 @@ struct EventSourceTransportFailureTests {
         given(mock).send(.any, body: .any).willReturn(StreamingResponse(head: head, body: .init(body)))
 
         try await withTestContainer {
-            Container.httpTransport.register { mock }
+            Container.eventSourceTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
@@ -158,7 +158,7 @@ struct EventSourceTransportFailureTests {
         }
 
         try await withTestContainer {
-            Container.httpTransport.register { mock }
+            Container.eventSourceTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
@@ -196,7 +196,7 @@ struct EventSourceTransportFailureTests {
         given(mock).send(.any, body: .any).willReturn(StreamingResponse(head: head, body: .init(body)))
 
         try await withTestContainer {
-            Container.httpTransport.register { mock }
+            Container.eventSourceTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
@@ -228,7 +228,7 @@ struct EventSourceTransportFailureTests {
         let (received, report) = AsyncStream<Event>.makeStream()
 
         try await withTestContainer {
-            Container.httpTransport.register { mock }
+            Container.eventSourceTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
@@ -279,7 +279,7 @@ struct EventSourceTransportFailureTests {
         }
 
         try await withTestContainer {
-            Container.httpTransport.register { mock }
+            Container.eventSourceTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
@@ -349,7 +349,7 @@ struct EventSourceTransportFailureTests {
         }
 
         try await withTestContainer {
-            Container.httpTransport.register { mock }
+            Container.eventSourceTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
@@ -384,7 +384,7 @@ struct EventSourceTransportFailureTests {
         given(mock).send(.any, body: .any).willThrow(TransportError.cancelled)
 
         await withTestContainer {
-            Container.httpTransport.register { mock }
+            Container.eventSourceTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(TestClock()) }
             Container.eventSource.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }

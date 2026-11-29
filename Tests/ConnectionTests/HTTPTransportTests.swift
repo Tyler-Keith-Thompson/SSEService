@@ -1,5 +1,6 @@
-// The transport seam: a Mockable double of HTTPTransport, registered on Container.httpTransport
-// inside a test container and called through the protocol. Each test is self-contained.
+// The transport seam: a Mockable double of HTTPTransport, registered on
+// Container.eventSourceTransport inside a test container and called through the protocol. Each test
+// is self-contained.
 
 import Connection
 import DependencyInjection
@@ -23,8 +24,8 @@ struct HTTPTransportTests {
         given(mock).send(.any, body: .any).willReturn(StreamingResponse(head: expectedHead, body: .init(chunks)))
 
         try await withTestContainer {
-            Container.httpTransport.register { mock }
-            let sut = Container.httpTransport()
+            Container.eventSourceTransport.register { mock }
+            let sut = Container.eventSourceTransport()
 
             let actual = try await sut.send(request, body: nil)
 
@@ -49,8 +50,8 @@ struct HTTPTransportTests {
         given(mock).send(.any, body: .any).willReturn(StreamingResponse(head: head, body: .init(chunks)))
 
         try await withTestContainer {
-            Container.httpTransport.register { mock }
-            let sut = Container.httpTransport()
+            Container.eventSourceTransport.register { mock }
+            let sut = Container.eventSourceTransport()
 
             _ = try await sut.send(request, body: expectedBody)
 
@@ -66,8 +67,8 @@ struct HTTPTransportTests {
         given(mock).send(.any, body: .any).willThrow(expected)
 
         await withTestContainer {
-            Container.httpTransport.register { mock }
-            let sut = Container.httpTransport()
+            Container.eventSourceTransport.register { mock }
+            let sut = Container.eventSourceTransport()
 
             var actual: TransportError?
             do throws(TransportError) {

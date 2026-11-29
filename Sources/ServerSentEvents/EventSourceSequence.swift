@@ -35,9 +35,14 @@ public struct EventSourceSequence: AsyncSequence, Sendable {
     public typealias Failure = EventSourceError
 
     /// Where the events come from: an event source's connection, whose reconnection strategy can
-    /// change, or a caller's own events.
+    /// change, a caller's own events, or a request that couldn't be built, which fails without
+    /// connecting.
     private enum Source: Sendable {
         case connection(EventSourceConnection)
+        // A case of its own rather than an optional failure on EventSourceConnection: without a
+        // valid URL there is no HTTPRequest to hold, so a connection would need its request
+        // optional too, and every send would check for it.
+        case failed(EventSourceError)
         // An existential rather than a generic parameter, so EventSource returns one concrete type
         // that Mockable can stub. Its cost is a dynamic call per event.
         case events(any AsyncSequence<Event, EventSourceError> & Sendable)
@@ -66,6 +71,12 @@ public struct EventSourceSequence: AsyncSequence, Sendable {
         source = .connection(connection)
     }
 
+    /// Creates a sequence whose first `next()` throws an error, sending nothing, and that ends after
+    /// it.
+    init(failure: EventSourceError) {
+        source = .failed(failure)
+    }
+
     /// The same events, reconnecting as another strategy says when the body ends or the connection
     /// drops.
     ///
@@ -73,7 +84,8 @@ public struct EventSourceSequence: AsyncSequence, Sendable {
     /// let reply = eventSource.post(url, body: prompt).reconnecting(with: .never)
     /// ```
     ///
-    /// A sequence made from events of your own doesn't connect, so it comes back unchanged.
+    /// A sequence made from events of your own, or from a shortcut whose URL can't be sent, doesn't
+    /// connect, so it comes back unchanged.
     ///
     /// - Parameter strategy: How long to wait before each reconnect, and when to stop.
     /// - Returns: The sequence, with `strategy` in place of its own.
@@ -82,7 +94,7 @@ public struct EventSourceSequence: AsyncSequence, Sendable {
         switch source {
         case .connection(let connection):
             EventSourceSequence(connection: connection.reconnecting(with: strategy))
-        case .events:
+        case .events, .failed:
             self
         }
     }
@@ -108,7 +120,8 @@ public struct EventSourceSequence: AsyncSequence, Sendable {
     /// before anything is sent, without reconnecting. One that throws while the iterating task is
     /// cancelled ends it without an error, as cancellation does.
     ///
-    /// A sequence made from events of your own doesn't connect, so it comes back unchanged.
+    /// A sequence made from events of your own, or from a shortcut whose URL can't be sent, doesn't
+    /// connect, so it comes back unchanged.
     ///
     /// - Parameter modify: Returns the request to send, given the one the event source would.
     /// - Returns: The sequence, with `modify` run after its other modifiers.
@@ -117,7 +130,7 @@ public struct EventSourceSequence: AsyncSequence, Sendable {
         switch source {
         case .connection(let connection):
             EventSourceSequence(connection: connection.modifyingRequest(modify))
-        case .events:
+        case .events, .failed:
             self
         }
     }
@@ -128,6 +141,8 @@ public struct EventSourceSequence: AsyncSequence, Sendable {
             AsyncIterator(base: connection.makeAsyncIterator())
         case .events(let events):
             AsyncIterator(base: events.makeAsyncIterator())
+        case .failed(let failure):
+            AsyncIterator(base: FailingIterator(failure: failure))
         }
     }
 
@@ -192,5 +207,26 @@ private struct Infallible<Base: AsyncSequence<Event, Never> & Sendable>: AsyncSe
         mutating func next() async throws(EventSourceError) -> Event? {
             await base.next(isolation: nil)
         }
+    }
+}
+
+/// The iterator of a sequence whose request couldn't be built: its first `next()` throws the
+/// failure, and every later one returns `nil`.
+private struct FailingIterator: AsyncIteratorProtocol {
+    typealias Element = Event
+    typealias Failure = EventSourceError
+
+    var failure: EventSourceError?
+
+    mutating func next(isolation actor: isolated (any Actor)?) async throws(EventSourceError) -> Event? {
+        guard let failure else {
+            return nil
+        }
+        self.failure = nil
+        throw failure
+    }
+
+    mutating func next() async throws(EventSourceError) -> Event? {
+        try await next(isolation: nil)
     }
 }

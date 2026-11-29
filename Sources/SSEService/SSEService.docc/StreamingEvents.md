@@ -147,7 +147,7 @@ import Testing
     given(transport).send(.any, body: .any).willReturn(StreamingResponse(head: head, body: .init(body)))
 
     try await withTestContainer {
-        Container.httpTransport.register { transport }
+        Container.eventSourceTransport.register { transport }
         Container.eventSourceClock.register { AnyClock(TestClock()) }
         Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
         Container.eventSource.useProduction()

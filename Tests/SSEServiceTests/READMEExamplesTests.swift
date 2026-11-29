@@ -30,7 +30,7 @@ struct READMEExamplesTests {
         }
 
         try await withTestContainer {
-            Container.httpTransport.register { mock }
+            Container.eventSourceTransport.register { mock }
             Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }

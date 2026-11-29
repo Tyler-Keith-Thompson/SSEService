@@ -1,6 +1,9 @@
 import DependencyInjection
 
 extension Container {
+    // Named for its library rather than `Container.httpTransport`: an app, or another library it
+    // imports, may declare a `Container.httpTransport` of its own, and two such members from
+    // different modules make every use of the name ambiguous where both are imported.
     // `.cached`: the transport owns a client and its connection pool, so one per container lets
     // requests share connections. The client shuts down when the container releases the transport
     // and the last body it returned is done with.
@@ -10,5 +13,5 @@ extension Container {
     /// fails a connection at once instead of retrying it, gives up connecting after 10 seconds, and
     /// never times out a body that goes quiet. Register a different transport to change any of
     /// that, or a `MockHTTPTransport` in tests.
-    public static let httpTransport = Factory(scope: .cached) { _HTTPTransport() as HTTPTransport }
+    public static let eventSourceTransport = Factory(scope: .cached) { _HTTPTransport() as HTTPTransport }
 }

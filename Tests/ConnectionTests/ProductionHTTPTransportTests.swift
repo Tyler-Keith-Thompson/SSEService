@@ -1,6 +1,6 @@
-// The production transport, resolved with `Container.httpTransport.useProduction()`, against an
-// HTTP server each test starts on 127.0.0.1 with swift-nio. Each test is self-contained: it declares
-// its own server handler and binds its own port.
+// The production transport, resolved with `Container.eventSourceTransport.useProduction()`, against
+// an HTTP server each test starts on 127.0.0.1 with swift-nio. Each test is self-contained: it
+// declares its own server handler and binds its own port.
 //
 // Nothing sleeps. The handler hands each complete request, with its channel, to the test through
 // an AsyncStream, and the test writes the response parts itself, so every byte the client sees was
@@ -64,9 +64,9 @@ struct ProductionHTTPTransportTests {
         let responseHead = HTTPResponseHead(version: .http1_1, status: .ok, headers: ["Content-Type": "text/event-stream"])
 
         try await withTestContainer {
-            Container.httpTransport.useProduction()
+            Container.eventSourceTransport.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
-            let sut = Container.httpTransport()
+            let sut = Container.eventSourceTransport()
 
             async let sent = sut.send(request, body: nil)
             var serverRequests = requests.makeAsyncIterator()
@@ -142,9 +142,9 @@ struct ProductionHTTPTransportTests {
         let expectedChunk: [UInt8] = Array("data: xy\n\n".utf8)
 
         try await withTestContainer {
-            Container.httpTransport.useProduction()
+            Container.eventSourceTransport.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
-            let sut = Container.httpTransport()
+            let sut = Container.eventSourceTransport()
 
             async let sent = sut.send(request, body: requestBody)
             var serverRequests = requests.makeAsyncIterator()
@@ -219,9 +219,9 @@ struct ProductionHTTPTransportTests {
         let (delivered, deliveredContinuation) = AsyncStream<[UInt8]>.makeStream()
 
         try await withTestContainer {
-            Container.httpTransport.useProduction()
+            Container.eventSourceTransport.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
-            let transport = Container.httpTransport()
+            let transport = Container.eventSourceTransport()
             async let sent = transport.send(request, body: nil)
             var serverRequests = requests.makeAsyncIterator()
             let received = try #require(await serverRequests.next())
@@ -283,9 +283,9 @@ struct ProductionHTTPTransportTests {
         let (delivered, deliveredContinuation) = AsyncStream<[UInt8]>.makeStream()
 
         try await withTestContainer {
-            Container.httpTransport.useProduction()
+            Container.eventSourceTransport.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
-            let transport = Container.httpTransport()
+            let transport = Container.eventSourceTransport()
             async let sent = transport.send(request, body: nil)
             var serverRequests = requests.makeAsyncIterator()
             let received = try #require(await serverRequests.next())
@@ -321,9 +321,9 @@ struct ProductionHTTPTransportTests {
         let expected = TransportError.cancelled
 
         await withTestContainer {
-            Container.httpTransport.useProduction()
+            Container.eventSourceTransport.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
-            let transport = Container.httpTransport()
+            let transport = Container.eventSourceTransport()
             let sut = Task { () async throws -> StreamingResponse in
                 withUnsafeCurrentTask { $0?.cancel() }
                 return try await transport.send(request, body: nil)
@@ -396,9 +396,9 @@ struct ProductionHTTPTransportTests {
         let responseHead = HTTPResponseHead(version: .http1_1, status: .noContent, headers: ["Content-Length": "0"])
 
         try await withTestContainer {
-            Container.httpTransport.useProduction()
+            Container.eventSourceTransport.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
-            let sut = Container.httpTransport()
+            let sut = Container.eventSourceTransport()
 
             async let sent = sut.send(request, body: nil)
             var serverRequests = requests.makeAsyncIterator()
@@ -427,9 +427,9 @@ struct ProductionHTTPTransportTests {
         let expected = TransportError.connectionFailed
 
         await withTestContainer {
-            Container.httpTransport.useProduction()
+            Container.eventSourceTransport.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
-            let sut = Container.httpTransport()
+            let sut = Container.eventSourceTransport()
 
             var actual: TransportError?
             do throws(TransportError) {
@@ -478,9 +478,9 @@ struct ProductionHTTPTransportTests {
         let expected = TransportError.connectionFailed
 
         try await withTestContainer {
-            Container.httpTransport.useProduction()
+            Container.eventSourceTransport.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
-            let sut = Container.httpTransport()
+            let sut = Container.eventSourceTransport()
 
             async let sent = sut.send(request, body: nil)
             var serverRequests = requests.makeAsyncIterator()
@@ -535,9 +535,9 @@ struct ProductionHTTPTransportTests {
         let expected = TransportError.tooManyRedirects
 
         await withTestContainer {
-            Container.httpTransport.useProduction()
+            Container.eventSourceTransport.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
-            let sut = Container.httpTransport()
+            let sut = Container.eventSourceTransport()
 
             var actual: TransportError?
             do throws(TransportError) {
@@ -575,9 +575,9 @@ struct ProductionHTTPTransportTests {
         let expected = TransportError.invalidResponse
 
         await withTestContainer {
-            Container.httpTransport.useProduction()
+            Container.eventSourceTransport.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
-            let sut = Container.httpTransport()
+            let sut = Container.eventSourceTransport()
 
             var actual: TransportError?
             do throws(TransportError) {
@@ -597,9 +597,9 @@ struct ProductionHTTPTransportTests {
         let expected = TransportError.invalidRequest
 
         await withTestContainer {
-            Container.httpTransport.useProduction()
+            Container.eventSourceTransport.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
-            let sut = Container.httpTransport()
+            let sut = Container.eventSourceTransport()
 
             var actual: TransportError?
             do throws(TransportError) {
@@ -618,9 +618,9 @@ struct ProductionHTTPTransportTests {
         let expected = TransportError.invalidRequest
 
         await withTestContainer {
-            Container.httpTransport.useProduction()
+            Container.eventSourceTransport.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
-            let sut = Container.httpTransport()
+            let sut = Container.eventSourceTransport()
 
             var actual: TransportError?
             do throws(TransportError) {
@@ -639,9 +639,9 @@ struct ProductionHTTPTransportTests {
         let expected = TransportError.invalidRequest
 
         await withTestContainer {
-            Container.httpTransport.useProduction()
+            Container.eventSourceTransport.useProduction()
             Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
-            let sut = Container.httpTransport()
+            let sut = Container.eventSourceTransport()
 
             var actual: TransportError?
             do throws(TransportError) {
