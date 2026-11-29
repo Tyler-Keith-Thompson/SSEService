@@ -5,7 +5,8 @@ public enum TransportError: Error {
     /// Opening the connection, its TLS or proxy handshake, or a read or write on it took longer
     /// than the transport allows.
     case timedOut
-    /// The task waiting for the response, or reading its body, was cancelled.
+    /// The request was cancelled: the task waiting for the response, or reading its body, was
+    /// cancelled, or the HTTP client cancelled the request itself.
     case cancelled
     /// The request can't be sent: its scheme isn't `http` or `https`, it has no authority, or its
     /// URL or header fields aren't valid.

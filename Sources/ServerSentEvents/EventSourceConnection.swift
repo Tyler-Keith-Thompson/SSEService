@@ -295,8 +295,8 @@ extension EventSourceError {
         }
     }
 
-    /// The event source error a transport error stands for, or `nil` for cancellation, which ends
-    /// the stream without one.
+    /// The event source error a transport error stands for, or `nil` when the iterating task is
+    /// cancelled, which ends the stream without one.
     fileprivate init?(_ error: TransportError) {
         switch error {
         case .connectionFailed: self = .connectionFailed
@@ -304,7 +304,15 @@ extension EventSourceError {
         case .invalidRequest: self = .invalidRequest
         case .tooManyRedirects: self = .tooManyRedirects
         case .invalidResponse: self = .invalidResponse
-        case .cancelled: return nil
+        case .cancelled:
+            // Only the iterating task's cancellation ends the stream quietly, as with a request
+            // modifier's error. A transport that reports cancelled in a task that isn't (its
+            // client cancelled the request itself, say) dropped the connection under the caller,
+            // so the event source reconnects as it does for any dropped connection. Ending
+            // quietly would look like a stream that finished, which one that reconnects never
+            // does, and would hide the failure.
+            guard !Task.isCancelled else { return nil }
+            self = .connectionFailed
         }
     }
 }

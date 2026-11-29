@@ -1,8 +1,9 @@
 // Flat cases that mirror TransportError's, rather than a `transport(TransportError)` case, because
 // errors here are payload-free (AGENTS.md, Errors), and a single `catch` stays exhaustive over one
 // enum. Throwing TransportError and this type side by side isn't possible under typed throws. The
-// transport's `cancelled` has no mirror: cancellation ends the sequence instead (see
-// EventSourceSequence).
+// transport's `cancelled` has no mirror: the iterating task's cancellation ends the sequence
+// instead (see EventSourceSequence), and a `cancelled` in a task that isn't is a dropped
+// connection, `connectionFailed`.
 /// Why an ``EventSourceSequence`` ended.
 public enum EventSourceError: Error {
     /// The response's status isn't 200 OK. The stream isn't retried.
@@ -10,8 +11,9 @@ public enum EventSourceError: Error {
     /// The response's `Content-Type` is missing, or its media type isn't `text/event-stream`. The
     /// stream isn't retried.
     case unexpectedContentType
-    /// The connection to the server couldn't be opened, or closed before the response was complete.
-    /// The event source reconnects, and throws it only once its strategy stops.
+    /// The connection to the server couldn't be opened, or closed before the response was complete,
+    /// or the transport ended the request as cancelled while the iterating task wasn't. The event
+    /// source reconnects, and throws it only once its strategy stops.
     case connectionFailed
     /// Opening the connection, its TLS or proxy handshake, or a read or write on it took longer
     /// than the transport allows. The event source reconnects, and throws it only once its strategy

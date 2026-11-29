@@ -471,29 +471,41 @@ struct EventSourceTests {
         }
     }
 
-    @Test("A send the transport reports as cancelled ends the sequence without an error")
+    @Test("A send the transport reports as cancelled once the task is cancelled ends the sequence without an error, and nothing more is sent")
     func cancelledSendEnds() async throws {
         let request = HTTPRequest(method: .get, scheme: "https", authority: "example.com", path: "/events")
+        let clock = TestClock<Duration>()
         let mock = MockHTTPTransport()
-        given(mock).send(.any, body: .any).willThrow(TransportError.cancelled)
+        // The caller's cancellation arrives while the send waits for the response: the stub runs in
+        // the iterating task, cancels it, and reports the send cancelled, as the transport does.
+        given(mock).send(.any, body: .any).willProduce { _, _ in
+            withUnsafeCurrentTask { $0?.cancel() }
+            throw TransportError.cancelled
+        }
 
         try await withTestContainer {
             Container.httpTransport.register { mock }
-            Container.eventSourceClock.register { AnyClock(TestClock()) }
+            Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
-            let sut = Container.eventSource()
-            var iterator = sut.events(for: request, body: nil).makeAsyncIterator()
+            let sut = Container.eventSource().events(for: request, body: nil)
+            let task = Task {
+                var iterator = sut.makeAsyncIterator()
+                return try await iterator.next()
+            }
 
-            let actual = try await iterator.next()
+            let actual = try await task.value
+            try await clock.checkSuspension()
 
             #expect(actual == nil)
             verify(mock).send(.any, body: .any).called(.once)
         }
     }
 
-    @Test("A body the transport reports as cancelled ends the sequence after the events before it, without an error")
+    @Test("A body the transport reports as cancelled once the task is cancelled ends the sequence after the events before it, without an error, and nothing more is sent")
     func cancelledBodyEnds() async throws {
-        // A body whose Failure is TransportError: one chunk, then cancelled.
+        // A body whose Failure is TransportError: one chunk, then the caller's cancellation arrives
+        // while the read waits. The iterator runs in the iterating task, cancels it, and reports
+        // the read cancelled, as the transport does.
         struct Chunks: AsyncSequence, Sendable {
             let chunk: [UInt8]
 
@@ -503,7 +515,10 @@ struct EventSourceTests {
                 var chunk: [UInt8]?
 
                 mutating func next(isolation actor: isolated (any Actor)?) async throws(TransportError) -> [UInt8]? {
-                    guard let chunk else { throw .cancelled }
+                    guard let chunk else {
+                        withUnsafeCurrentTask { $0?.cancel() }
+                        throw .cancelled
+                    }
                     self.chunk = nil
                     return chunk
                 }
@@ -517,21 +532,28 @@ struct EventSourceTests {
         let head = HTTPResponse(status: .ok, headerFields: [.contentType: "text/event-stream"])
         let body = StreamingResponse.Body(Chunks(chunk: Array("data: a\n\n".utf8)))
         let expected = [Event(data: "a")]
+        let clock = TestClock<Duration>()
         let mock = MockHTTPTransport()
         given(mock).send(.any, body: .any).willReturn(StreamingResponse(head: head, body: body))
 
         try await withTestContainer {
             Container.httpTransport.register { mock }
-            Container.eventSourceClock.register { AnyClock(TestClock()) }
+            Container.eventSourceClock.register { AnyClock(clock) }
             Container.eventSource.useProduction()
-            let sut = Container.eventSource()
-
-            var actual: [Event] = []
-            for try await event in sut.events(for: request, body: nil) {
-                actual.append(event)
+            let sut = Container.eventSource().events(for: request, body: nil)
+            let task = Task {
+                var actual: [Event] = []
+                for try await event in sut {
+                    actual.append(event)
+                }
+                return actual
             }
 
+            let actual = try await task.value
+            try await clock.checkSuspension()
+
             #expect(actual == expected)
+            verify(mock).send(.any, body: .any).called(.once)
         }
     }
 
