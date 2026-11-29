@@ -1,0 +1,34 @@
+# The visionOS simulator tests' runner (VISIONOS_SIMULATOR_TESTS in scripts/modules.py), which every
+# generated visionos_unit_test names (tools/apple_simulator holds the rule), and the app the hosted
+# ones run inside.
+
+load("@rules_apple//apple:visionos.bzl", "visionos_application")
+load("//tools/apple_simulator:test_runner.bzl", "apple_simulator_test_runner")
+
+# The runtime is the one Xcode's visionOS SDK names, so only the device type is chosen here: one the
+# current runtime offers (`xcrun simctl list devicetypes`). The runner makes a simulator of its own
+# for each device type and runtime.
+apple_simulator_test_runner(
+    name = "runner",
+    device_type = "Apple Vision Pro",
+    platform = "visionos",
+    visibility = ["//visibility:public"],
+)
+
+# The app the hosted visionOS simulator tests run inside (HOSTED_SIMULATOR_TESTS in
+# scripts/modules.py names it as their test_host): without one, a test runs as a logic test, where
+# UIKit has no application to give a window a scene. Keep minimum_os_version equal to
+# VISIONOS_MINIMUM there (`just modules` checks). `manual`: it builds only as the host of tests only a
+# Mac runs, and `bazel test //...` on Linux would otherwise find no visionOS toolchain. Not
+# `target_compatible_with`: the rule builds itself for visionOS, where no constraint tells the host
+# machine apart.
+visionos_application(
+    name = "test_host",
+    testonly = True,
+    bundle_id = "com.example.sseservice.testhost.visionos",
+    infoplists = ["//tools/apple_simulator/test_host:Info.plist"],
+    minimum_os_version = "2.0",
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+    deps = ["//tools/apple_simulator/test_host:TestHostLibrary"],
+)

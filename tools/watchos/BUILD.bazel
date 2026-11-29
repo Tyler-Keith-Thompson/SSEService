@@ -1,0 +1,14 @@
+# The watchOS simulator tests' runner (WATCH_SIMULATOR_TESTS in scripts/modules.py), which every
+# generated watchos_unit_test names (tools/apple_simulator holds the rule).
+
+load("//tools/apple_simulator:test_runner.bzl", "apple_simulator_test_runner")
+
+# The runtime is the one Xcode's watchOS SDK names, so only the device type is chosen here: one the
+# current runtime offers (`xcrun simctl list devicetypes`). The runner makes a simulator of its own
+# for each device type and runtime.
+apple_simulator_test_runner(
+    name = "runner",
+    device_type = "Apple Watch Series 11 (46mm)",
+    platform = "watchos",
+    visibility = ["//visibility:public"],
+)

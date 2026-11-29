@@ -1,0 +1,7 @@
+# What the simulator tests share: the runner rule (test_runner.bzl), whose instances are
+# tools/test_host:runner for the iOS ones (SIMULATOR_TESTS and IOS_MODULES' tests in
+# scripts/modules.py) and tools/watchos, tools/tvos and tools/visionos for WATCH_SIMULATOR_TESTS,
+# TVOS_SIMULATOR_TESTS and VISIONOS_SIMULATOR_TESTS; the tvOS and visionOS hosts' code (test_host/);
+# and the rule that builds the watchOS, tvOS and visionOS tests for devices (device_build_test.bzl).
+
+exports_files(["test_runner.template.sh"])

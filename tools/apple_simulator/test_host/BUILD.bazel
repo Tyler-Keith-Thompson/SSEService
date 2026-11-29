@@ -1,0 +1,19 @@
+load("//tools:swift_rules.bzl", "swift_library")
+
+exports_files(["Info.plist"])
+
+# The host apps' code, which tools/tvos:test_host and tools/visionos:test_host bundle: one app for
+# both, as neither needs anything of its own. tvOS and visionOS only, so `bazel build //...` builds
+# it through those hosts alone.
+swift_library(
+    name = "TestHostLibrary",
+    testonly = True,
+    srcs = glob(["**/*.swift"]),
+    module_name = "TestHost",
+    target_compatible_with = select({
+        "@platforms//os:tvos": [],
+        "@platforms//os:visionos": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    visibility = ["//visibility:public"],
+)
