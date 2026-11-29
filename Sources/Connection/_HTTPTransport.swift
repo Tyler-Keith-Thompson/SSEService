@@ -40,13 +40,19 @@ final class _HTTPTransport: HTTPTransport {
 
     func send(_ request: HTTPRequest, body: [UInt8]?) async throws(TransportError) -> StreamingResponse {
         let clientRequest = try HTTPClientRequest(request, body: body)
+        // A caller that is already cancelled sends nothing. Without this check, AsyncHTTPClient
+        // would race its own cancellation against the connection attempt, and a refused
+        // connection could win.
+        guard !Task.isCancelled else { throw .cancelled }
         let response: HTTPClientResponse
         do {
             // No deadline: AsyncHTTPClient's would also bound the body, which streams for as long as
             // the server keeps it open. The connect timeout bounds the wait for a connection.
             response = try await client.execute(clientRequest, deadline: .distantFuture)
         } catch {
-            throw TransportError(error)
+            // Cancellation reaches AsyncHTTPClient as whatever error it ended the request with
+            // (a closed connection, say), so a cancelled task's failure is reported as cancelled.
+            throw Task.isCancelled ? .cancelled : TransportError(error)
         }
         return StreamingResponse(
             head: try HTTPResponse(response),
@@ -120,7 +126,7 @@ private struct Chunks: AsyncSequence, Sendable {
                 }
                 return Array(buffer.readableBytesView)
             } catch {
-                throw TransportError(error)
+                throw Task.isCancelled ? .cancelled : TransportError(error)
             }
         }
 
