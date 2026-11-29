@@ -1,6 +1,6 @@
 # SSEService
 
-SSEService is a Server-Sent Events client for Swift. Give it an HTTP request, with any method and an optional body, and it returns the `text/event-stream` response as an Afluent sequence of typed events, each delivered as soon as its bytes arrive, however small. When the connection drops it reconnects on its own, sending `Last-Event-ID` and waiting the server's `retry:` interval. Its transport is picked to stream without the buffering `URLSession` applies to the start of a response, which delays small events, and without rebuilding HTTP on raw sockets: redirects and the rest come from a full HTTP client. It runs on macOS, iOS, tvOS, watchOS and visionOS, and aims to run wherever else Swift does.
+SSEService is a Server-Sent Events client for Swift. Give it an HTTP request, with any method and an optional body, and it returns the `text/event-stream` response as an asynchronous sequence of typed events, each delivered as soon as its bytes arrive. When the connection drops, it reconnects on its own, sending `Last-Event-ID` after the server's `retry:` interval. It runs on macOS, iOS, tvOS, watchOS and visionOS, and aims to run wherever else Swift does.
 
 [Documentation](https://tyler-keith-thompson.github.io/SSEService/documentation/)
 
@@ -27,22 +27,32 @@ Then add a product to your target, either the umbrella or individual modules:
 
 ## Usage
 
-Every example here is a test in `Tests/SSEServiceTests`, so it cannot drift from the code.
+Resolve an event source from `Container.eventSource`, then iterate the events of a `GET` for your
+stream's `url`:
 
 ```swift
+import DependencyInjection
 import SSEService
 
-let event = Event(data: "hello")
-print(event.type)  // message
+let eventSource = Container.eventSource()
+
+for try await event in eventSource.get(url) {
+    print(event.type, event.data)
+}
 ```
+
+The stream reconnects with `Last-Event-ID` when it drops. [Streaming events](https://tyler-keith-thompson.github.io/SSEService/documentation/sseservice/streamingevents)
+covers requests with a body and header fields, reconnection, request modifiers, logging and
+testing. The example runs as a test in `Tests/SSEServiceTests`.
 
 ## Modules
 
 | Module | Holds |
 |---|---|
-| `EventStream` | `Event`, one event of a `text/event-stream` response, `EventStreamParser`, which reads a stream's bytes into events chunk by chunk, and `events`, which turns any asynchronous sequence of byte chunks into its events |
-| `Connection` | `HTTPTransport`, the seam that sends an HTTP request and streams back its response, and `StreamingResponse`, the head and the body's chunks as they arrive |
-| `ServerSentEvents` | `EventSource`, the client that sends a request and delivers its `text/event-stream` response as events, with `get`, `post`, `put`, `patch` and `delete` shortcuts, and `EventSourceError`, why a stream ended early |
+| `SSEService` | The umbrella: `import SSEService` imports every module below |
+| `EventStream` | `Event` and the `text/event-stream` parser that produces it |
+| `Connection` | `HTTPTransport`, the seam that sends a request and streams back the response's head and body chunks |
+| `ServerSentEvents` | `EventSource`, the client that sends a request and delivers its response as events, reconnecting when it drops |
 
 ## Development
 

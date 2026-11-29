@@ -248,7 +248,7 @@ TEST_TARGETS = [
     ("EventStreamTests", ["EventStream", TEST_SUPPORT, "swift-property-based/PropertyBased", "swiftprng/Generators", "swiftprng/Sampling"]),
     ("ConnectionTests", ["Connection", TEST_SUPPORT, "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "swift-property-based/PropertyBased", "async-http-client/AsyncHTTPClient", "swift-nio/NIOCore", "swift-nio/NIOPosix", "swift-nio/NIOHTTP1", "swift-log/Logging"]),
     ("ServerSentEventsTests", ["ServerSentEvents", "EventStream", "Connection", TEST_SUPPORT, "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "swift-property-based/PropertyBased", "swiftprng/Generators", "swift-clocks/Clocks", "swift-log/Logging"]),
-    (f"{PROJECT}Tests", [PROJECT]),
+    (f"{PROJECT}Tests", [PROJECT, "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "swift-clocks/Clocks", "swift-log/Logging"]),
 ]
 
 # The modules the test-support target depends on (fixtures are usually written against the

@@ -1,0 +1,183 @@
+# Streaming events
+
+Open a stream, keep it connected, change its requests, log it and test it.
+
+## Overview
+
+An event source sends an HTTP request and delivers each event of the `text/event-stream`
+response as soon as the bytes that complete it arrive. Resolve one from `Container.eventSource`:
+
+```swift
+import DependencyInjection
+import HTTPTypes
+import SSEService
+
+let eventSource = Container.eventSource()
+```
+
+Requests and header fields are swift-http-types' `HTTPRequest` and `HTTPFields`, so a file that
+builds them imports `HTTPTypes`.
+
+### Connect
+
+`get`, `post`, `put`, `patch` and `delete` build the request from a URL, optional header fields
+and an optional body. ``/ServerSentEvents/EventSource/events(for:body:)`` takes a request you
+build yourself, with any method.
+The event source sets `Accept: text/event-stream` and `Cache-Control: no-cache` and sends every
+other field as it is.
+
+```swift
+let updates = eventSource.get(url, headerFields: [.authorization: "Bearer \(token)"])
+
+let reply = eventSource.post(
+    url,
+    headerFields: [.contentType: "application/json"],
+    body: Array(#"{"prompt":"Hello"}"#.utf8)
+)
+
+let custom = eventSource.events(
+    for: HTTPRequest(method: .get, scheme: "https", authority: "example.com", path: "/events?channel=news"),
+    body: nil
+)
+```
+
+An ``/ServerSentEvents/EventSourceSequence`` is lazy: nothing is sent until it's iterated, and
+each iteration sends the request again. Cancelling the iterating task ends the sequence without
+an error.
+
+```swift
+for try await event in updates {
+    print(event.type, event.data, event.id ?? "-")
+}
+```
+
+### Reconnect
+
+When the response's body ends or the connection drops, the sequence reconnects. It sends the
+last event ID it saw in `Last-Event-ID`; a `Last-Event-ID` the request already has is sent until
+the server sets another. A ``/ServerSentEvents/ReconnectionStrategy`` sets the wait before each
+attempt, and ``/ServerSentEvents/EventSourceSequence/reconnecting(with:)`` picks one:
+
+- term `.reconnectionTime`: The default. Waits the server's `retry:` time, else 3 seconds, and
+  never stops. `.reconnectionTime(default:)` changes the 3 seconds.
+- term `.exponentialBackoff()`: Starts from the server's `retry:` time, or `initialDelay`, and
+  doubles the wait for each failed attempt in a row up to `maxDelay`, with optional jitter. It
+  starts over once a stream delivers data.
+- term `.never`: Ends the sequence with its first stream, for a response that's complete when its
+  body ends.
+
+```swift
+let resilient = eventSource.get(url).reconnecting(with: .exponentialBackoff(maxDelay: .seconds(60), jitter: .full))
+let once = eventSource.post(url, body: prompt).reconnecting(with: .never)
+```
+
+The sequence throws an ``/ServerSentEvents/EventSourceError``. These end it at once, without
+reconnecting: `unexpectedStatus` (not 200 OK), `unexpectedContentType`, `invalidRequest`,
+`tooManyRedirects` and `requestModificationFailed`. These reconnect, and are thrown only once the
+strategy stops: `connectionFailed`, `timedOut` and `invalidResponse`.
+
+```swift
+do throws(EventSourceError) {
+    for try await event in once {
+        print(event.data)
+    }
+} catch .unexpectedStatus {
+    print("The server refused the stream")
+} catch {
+    print("The stream ended: \(error)")
+}
+```
+
+### Modify requests
+
+``/ServerSentEvents/EventSourceSequence/modifyingRequest(_:)`` changes the request before every
+send: the first and each reconnect. A modifier that fetches a token sends a fresh one each time.
+Modifiers run in the order they were added. One that throws ends the sequence with
+`requestModificationFailed` before anything is sent.
+
+```swift
+let events = eventSource.get(url).modifyingRequest { request in
+    var request = request
+    request.headerFields[.authorization] = "Bearer \(try await tokens.current())"
+    return request
+}
+```
+
+### Log
+
+The transport and every event source log each connection's lifecycle to
+`Container.eventSourceLogger`, a swift-log `Logger`. Register your own at startup, before the
+first event source resolves: the transport is cached and keeps the logger it was built with.
+
+```swift
+import Logging
+
+Container.eventSourceLogger.register {
+    Logger(label: "com.example.app.events")
+}
+```
+
+Connecting and waiting to reconnect log at `debug`, a stream opening at `info`, and a failure that
+ends the stream at `error`. A request is logged by its method, scheme, host, port and path alone;
+header values, query strings and event data never are.
+
+### Test
+
+`@Mockable` generates `MockHTTPTransport` and `MockEventSource` in debug builds. To test code
+that reads events through the real event source, register a mocked transport, a `TestClock` and
+a logger inside `withTestContainer`, and resolve the production event source with
+`useProduction()`:
+
+```swift
+import Clocks
+import DependencyInjection
+import HTTPTypes
+import Logging
+import Mockable
+import SSEService
+import Testing
+
+@Test func readsEvents() async throws {
+    let head = HTTPResponse(status: .ok, headerFields: [.contentType: "text/event-stream"])
+    let (body, continuation) = AsyncStream<[UInt8]>.makeStream()
+    continuation.yield(Array("data: hello\n\n".utf8))
+    continuation.finish()
+    let expected = [Event(data: "hello")]
+    let transport = MockHTTPTransport()
+    given(transport).send(.any, body: .any).willReturn(StreamingResponse(head: head, body: .init(body)))
+
+    try await withTestContainer {
+        Container.httpTransport.register { transport }
+        Container.eventSourceClock.register { AnyClock(TestClock()) }
+        Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
+        Container.eventSource.useProduction()
+        let eventSource = Container.eventSource()
+
+        var events: [Event] = []
+        for try await event in eventSource.get(url).reconnecting(with: .never) {
+            events.append(event)
+        }
+
+        #expect(events == expected)
+    }
+}
+```
+
+To test code that only consumes events, stub `MockEventSource` with events of your own. An
+``/ServerSentEvents/EventSourceSequence`` wraps any asynchronous sequence of events, such as an
+`AsyncStream`:
+
+```swift
+let (stream, continuation) = AsyncStream<Event>.makeStream()
+continuation.yield(Event(type: "update", data: "42"))
+continuation.finish()
+let eventSource = MockEventSource()
+given(eventSource).events(for: .any, body: .any).willReturn(EventSourceSequence(stream))
+
+withTestContainer {
+    Container.eventSource.register { eventSource }
+    // Build and exercise the code that resolves Container.eventSource.
+}
+```
+
+Advance the `TestClock` to pass a reconnection's wait without real time going by.

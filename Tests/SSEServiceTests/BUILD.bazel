@@ -19,6 +19,11 @@ swift_library(
     visibility = ["//:__pkg__"],
     deps = [
         "//Sources/SSEService",
+        "@swiftpkg_swift_http_types//:HTTPTypes",
+        "@swiftpkg_dependencyinjection//:DependencyInjection",
+        "@swiftpkg_mockable//:Mockable",
+        "@swiftpkg_swift_clocks//:Clocks",
+        "@swiftpkg_swift_log//:Logging",
     ],
 )
 
