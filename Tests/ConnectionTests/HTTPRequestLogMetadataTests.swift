@@ -2,6 +2,9 @@
 // may carry a credential (the query, the fragment, user information, header fields). Each test is
 // self-contained.
 
+// Not on WASI, which doesn't build Connection.
+#if !os(WASI)
+
 import Connection
 import HTTPTypes
 import Logging
@@ -177,3 +180,5 @@ struct HTTPRequestLogMetadataTests {
         }
     }
 }
+
+#endif

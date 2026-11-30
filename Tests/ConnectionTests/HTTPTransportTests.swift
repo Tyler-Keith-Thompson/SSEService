@@ -2,6 +2,9 @@
 // Container.eventSourceTransport inside a test container and called through the protocol. Each test
 // is self-contained.
 
+// Not on WASI, which doesn't build Connection.
+#if !os(WASI)
+
 import Connection
 import DependencyInjection
 import HTTPTypes
@@ -82,3 +85,5 @@ struct HTTPTransportTests {
         }
     }
 }
+
+#endif

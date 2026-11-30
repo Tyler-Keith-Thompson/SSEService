@@ -1,3 +1,7 @@
+// ServerSentEvents isn't built for WASI: it sits on Connection and DependencyInjection, which
+// don't build there.
+#if !os(WASI)
+
 /// How long an ``EventSourceSequence`` waits before it reconnects, and when it stops.
 ///
 /// An event source reconnects when its stream's body ends, and when its connection fails in a way
@@ -33,3 +37,5 @@ public protocol ReconnectionStrategy: Sendable {
     ///   that failed.
     mutating func delay(forAttempt attempt: Int, reconnectionTime: Duration?) -> Duration?
 }
+
+#endif

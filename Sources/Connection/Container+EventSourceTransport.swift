@@ -1,3 +1,7 @@
+// Connection isn't built for WASI: AsyncHTTPClient, swift-nio and DependencyInjection don't build
+// there (NON_WASI_PACKAGES).
+#if !os(WASI)
+
 import DependencyInjection
 
 extension Container {
@@ -15,3 +19,5 @@ extension Container {
     /// that, or a `MockHTTPTransport` in tests.
     public static let eventSourceTransport = Factory(scope: .cached) { _HTTPTransport() as HTTPTransport }
 }
+
+#endif

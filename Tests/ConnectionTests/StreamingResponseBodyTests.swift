@@ -1,6 +1,9 @@
 // StreamingResponse.Body, the body's chunks behind one concrete type. Each test is self-contained.
 // No test sleeps: an AsyncStream's continuation hands the body exactly the chunks a test yields.
 
+// Not on WASI, which doesn't build Connection.
+#if !os(WASI)
+
 import Connection
 import HTTPTypes
 import Testing
@@ -169,3 +172,5 @@ struct StreamingResponseBodyTests {
         #expect(actualChunks == expectedChunks)
     }
 }
+
+#endif

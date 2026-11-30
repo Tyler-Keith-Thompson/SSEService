@@ -51,6 +51,17 @@ else
     swiftc="swiftc"
 fi
 cache="${TEST_TMPDIR:-/tmp}/module-cache"
+# The clang modules' module maps and headers, linked at their paths from the execution root: a
+# generated module map names its headers relative to its own place there (bazel-out/...), which
+# the runfiles tree doesn't keep.
+root="$(mktemp -d "${TEST_TMPDIR:-/tmp}/execroot.XXXXXX")"
+while IFS='	' read -r path short_path; do
+    [ -n "$path" ] || continue
+    mkdir -p "$root/$(dirname "$path")"
+    ln -sf "$PWD/$short_path" "$root/$path"
+done <<'CLANG_FILES'
+%s
+CLANG_FILES
 # -disable-sandbox: on macOS the compiler runs a plugin in a sandbox of its own, which can't start
 # inside Bazel's.
 output="$($swiftc -typecheck -swift-version 6 -disable-sandbox -module-cache-path "$cache" %s "%s" 2>&1)"
@@ -98,26 +109,30 @@ def _swift_compile_failure_test_impl(ctx):
     modules = depset(transitive = [dep[SwiftInfo].transitive_modules for dep in ctx.attr.deps]).to_list()
     files = []
     transitive_files = []
-    arguments = []
+    clang_files = {}
+    clang_arguments = []
     directories = {}
     for module in modules:
         if module.swift and module.swift.swiftmodule:
             files.append(module.swift.swiftmodule)
             directories[module.swift.swiftmodule.short_path.rpartition("/")[0]] = None
         if module.clang:
+            # Module maps, headers and include paths are named by their paths from the execution
+            # root, which the script rebuilds under "$root" (see _SCRIPT).
             module_map = module.clang.module_map
             if module_map and hasattr(module_map, "short_path"):
                 files.append(module_map)
-                arguments += ["-Xcc", "-fmodule-map-file=" + module_map.short_path]
+                clang_files[module_map.path] = module_map.short_path
+                clang_arguments.append('-Xcc "-fmodule-map-file=$root/{}"'.format(module_map.path))
             context = module.clang.compilation_context
             if context:
                 transitive_files.append(context.headers)
+                for header in context.headers.to_list():
+                    clang_files[header.path] = header.short_path
                 for include in context.includes.to_list() + context.quote_includes.to_list() + context.system_includes.to_list():
-                    # Paths from the execution root, where an external repository's files sit
-                    # under external/; the test runs from the main repository's runfiles, beside
-                    # the others'.
-                    arguments += ["-Xcc", "-I" + ("../" + include.removeprefix("external/") if include.startswith("external/") else include)]
-    arguments = ["-I " + _quote(directory) for directory in directories] + [_quote(argument) for argument in arguments + ctx.attr.copts]
+                    clang_arguments.append('-Xcc "-I$root/{}"'.format(include))
+    arguments = (["-I " + _quote(directory) for directory in directories] + clang_arguments +
+                 [_quote(argument) for argument in ctx.attr.copts])
 
     # The plugins rules_swift loads for a swift_library on these deps (swift_common.compile: those
     # of its transitive modules), built for the host by the library that lists them, so they run
@@ -137,6 +152,7 @@ def _swift_compile_failure_test_impl(ctx):
         _SCRIPT % (
             ctx.attr.ios_simulator_minimum_os,
             ctx.attr.ios_simulator_minimum_os,
+            "\n".join([path + "\t" + short_path for path, short_path in sorted(clang_files.items())]),
             " ".join(arguments),
             ctx.file.src.short_path,
             "".join(ctx.attr.expected_errors).replace("'", ""),

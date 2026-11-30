@@ -1,3 +1,7 @@
+// ServerSentEvents isn't built for WASI: it sits on Connection and DependencyInjection, which
+// don't build there.
+#if !os(WASI)
+
 import Clocks
 import Connection
 import EventStream
@@ -374,3 +378,5 @@ extension EventSourceError {
         }
     }
 }
+
+#endif

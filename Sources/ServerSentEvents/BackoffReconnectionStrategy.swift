@@ -1,3 +1,7 @@
+// ServerSentEvents isn't built for WASI: it sits on Connection and DependencyInjection, which
+// don't build there.
+#if !os(WASI)
+
 import Sampling
 
 // Written here rather than built on Afluent's ExponentialBackoffStrategy and BackoffJitter (1.1.50):
@@ -128,3 +132,5 @@ extension ReconnectionStrategy where Self == BackoffReconnectionStrategy {
         BackoffReconnectionStrategy(initialDelay: initialDelay, maxDelay: maxDelay, jitter: jitter, using: generator)
     }
 }
+
+#endif

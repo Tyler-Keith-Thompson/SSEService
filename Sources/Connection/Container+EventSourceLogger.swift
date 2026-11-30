@@ -1,3 +1,7 @@
+// Connection isn't built for WASI: AsyncHTTPClient, swift-nio and DependencyInjection don't build
+// there (NON_WASI_PACKAGES).
+#if !os(WASI)
+
 import DependencyInjection
 import Logging
 
@@ -34,3 +38,5 @@ extension Container {
     /// with.
     public static let eventSourceLogger = Factory { Logger(label: "SSEService") }
 }
+
+#endif

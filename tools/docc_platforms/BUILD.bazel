@@ -1,0 +1,57 @@
+load("//tools:docc.bzl", "docc_archive", "docc_symbol_graph")
+load("//tools:python_test.bzl", "python_test")
+load("//tools:swift_rules.bzl", "swift_library")
+
+# A fixture for the DocC rules (tools/docc.bzl): a module with a type only platforms with UIKit
+# have, documented with its iOS symbol graph, which its catalog's link to that type needs.
+swift_library(
+    name = "PlatformOnly",
+    testonly = True,
+    srcs = ["PlatformOnly.swift"],
+    module_name = "PlatformOnly",
+)
+
+docc_symbol_graph(
+    name = "PlatformOnlyIOSSymbolGraph",
+    testonly = True,
+    module = ":PlatformOnly",
+    platform = "ios",
+    tags = ["manual"],
+)
+
+docc_archive(
+    name = "PlatformOnlyDocumentation",
+    testonly = True,
+    module = ":PlatformOnly",
+    catalog = glob(["PlatformOnly.docc/**"]),
+    platform_symbol_graphs = [":PlatformOnlyIOSSymbolGraph"],
+    tags = ["manual"],
+)
+
+# The same source documented from the host alone, to show the iOS graph is what adds the type.
+# A module of its own, since an archive's outputs are named after its module.
+swift_library(
+    name = "PlatformOnlyHost",
+    testonly = True,
+    srcs = ["PlatformOnly.swift"],
+    module_name = "PlatformOnlyHost",
+)
+
+docc_archive(
+    name = "PlatformOnlyHostDocumentation",
+    testonly = True,
+    module = ":PlatformOnlyHost",
+    tags = ["manual"],
+)
+
+# Only a Mac has the iOS SDK; Linux skips it.
+python_test(
+    name = "docc_platforms_test",
+    size = "small",
+    src = "docc_platforms_test.py",
+    data = [
+        ":PlatformOnlyDocumentation",
+        ":PlatformOnlyHostDocumentation",
+    ],
+    target_compatible_with = ["@platforms//os:macos"],
+)

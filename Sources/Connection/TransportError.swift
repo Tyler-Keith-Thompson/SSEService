@@ -1,3 +1,7 @@
+// Connection isn't built for WASI: AsyncHTTPClient, swift-nio and DependencyInjection don't build
+// there (NON_WASI_PACKAGES).
+#if !os(WASI)
+
 /// Why an ``HTTPTransport`` couldn't deliver a response, or stopped delivering its body.
 public enum TransportError: Error {
     /// The connection to the server couldn't be opened, or closed before the response was complete.
@@ -17,3 +21,5 @@ public enum TransportError: Error {
     /// The server's response isn't valid HTTP.
     case invalidResponse
 }
+
+#endif

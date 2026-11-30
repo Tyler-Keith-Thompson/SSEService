@@ -1,3 +1,7 @@
+// ServerSentEvents isn't built for WASI: it sits on Connection and DependencyInjection, which
+// don't build there.
+#if !os(WASI)
+
 import Clocks
 import DependencyInjection
 
@@ -14,3 +18,5 @@ extension Container {
     /// reconnection's wait passes without real time going by.
     public static let eventSourceClock = Factory { AnyClock(ContinuousClock()) }
 }
+
+#endif

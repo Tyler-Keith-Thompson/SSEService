@@ -1,6 +1,9 @@
 // Property tests against a naive reference: a body delivers exactly the chunks its base yields, in
 // order, as an array of the same chunks would. Each test is self-contained.
 
+// Not on WASI, which doesn't build Connection.
+#if !os(WASI)
+
 import Connection
 import PropertyBased
 import SSEServiceTestSupport
@@ -32,3 +35,5 @@ struct StreamingResponseBodyPropertyTests {
         }
     }
 }
+
+#endif

@@ -4,6 +4,9 @@
 // event source is asleep on the clock before advancing it, and bodies hand over exactly the chunks
 // a test gives them.
 
+// Not on WASI, which doesn't build ServerSentEvents.
+#if !os(WASI)
+
 import Clocks
 import Connection
 import DependencyInjection
@@ -441,3 +444,5 @@ struct EventSourceRequestModifierTests {
         }
     }
 }
+
+#endif

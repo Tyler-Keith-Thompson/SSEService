@@ -1,3 +1,7 @@
+// ServerSentEvents isn't built for WASI: it sits on Connection and DependencyInjection, which
+// don't build there.
+#if !os(WASI)
+
 import DependencyInjection
 
 extension Container {
@@ -13,3 +17,5 @@ extension Container {
     /// tests; to change only how requests are sent, register a transport.
     public static let eventSource = Factory { _EventSource() as EventSource }
 }
+
+#endif

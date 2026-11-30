@@ -2,6 +2,9 @@
 // test is self-contained. No test sleeps: an AsyncStream's continuation hands the sequence exactly
 // the events a test yields.
 
+// Not on WASI, which doesn't build ServerSentEvents.
+#if !os(WASI)
+
 import DependencyInjection
 import EventStream
 import Foundation
@@ -147,3 +150,5 @@ struct EventSourceSequenceTests {
         #expect(actual == expected)
     }
 }
+
+#endif

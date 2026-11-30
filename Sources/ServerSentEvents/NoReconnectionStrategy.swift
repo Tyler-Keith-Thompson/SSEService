@@ -1,3 +1,7 @@
+// ServerSentEvents isn't built for WASI: it sits on Connection and DependencyInjection, which
+// don't build there.
+#if !os(WASI)
+
 /// Never reconnects: the sequence ends with its first stream, for a response that is complete when
 /// its body ends, such as a reply streamed to one `POST`.
 ///
@@ -24,3 +28,5 @@ extension ReconnectionStrategy where Self == NoReconnectionStrategy {
         NoReconnectionStrategy()
     }
 }
+
+#endif

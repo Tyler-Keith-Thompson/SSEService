@@ -1,3 +1,7 @@
+// ServerSentEvents isn't built for WASI: it sits on Connection and DependencyInjection, which
+// don't build there.
+#if !os(WASI)
+
 import Clocks
 import Connection
 import DependencyInjection
@@ -19,3 +23,5 @@ struct _EventSource: EventSource {
         EventSourceSequence(connection: EventSourceConnection(transport: transport, clock: clock, logger: logger, request: request, body: body))
     }
 }
+
+#endif

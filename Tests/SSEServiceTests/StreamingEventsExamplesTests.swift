@@ -2,6 +2,9 @@
 // code. Each example's body sits unchanged between the arrangement around it (a mocked transport,
 // a TestClock) and the assertions.
 
+// Not on WASI, which doesn't build the networking modules these examples use.
+#if !os(WASI)
+
 import Afluent
 import Clocks
 import DependencyInjection
@@ -151,3 +154,5 @@ struct StreamingEventsExamplesTests {
         #expect(members.map(\.role) == expectedRoles)
     }
 }
+
+#endif

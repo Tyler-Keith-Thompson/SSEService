@@ -90,6 +90,14 @@ fuzz-regress *args="":
 fuzz-repro target input:
     python3 {{PROJECT_ROOT}}/scripts/fuzz.py repro {{target}} {{input}}
 
+[doc('SwiftPM tests on wasm32-wasi under wasmtime, a 32-bit Int, in groups of targets, e.g. just wasi-test, just wasi-test -c release, just wasi-test --targets EventStreamTests, or just wasi-test --executables (WASI_EXECUTABLES alone)')]
+wasi-test *args="":
+    python3 -u {{PROJECT_ROOT}}/scripts/wasi_test.py {{args}}
+
+[doc('Run the Windows CI job (.github/workflows/Windows.yml) on the committed HEAD and wait for it: Bazel builds nothing for Windows (docs/agents/windows.md)')]
+windows *args="":
+    python3 -u {{PROJECT_ROOT}}/scripts/windows_ci.py {{args}}
+
 [doc('Generate an Xcode project from the Bazel graph and open it')]
 generate *args="":
     @bash scripts/generate-xcodeproj.sh {{args}}

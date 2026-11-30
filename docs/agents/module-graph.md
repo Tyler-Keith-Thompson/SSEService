@@ -80,6 +80,17 @@ How to add each kind of target or package to `scripts/modules.py`. After any cha
   adding one.
 - Add an executable: a row in `EXECUTABLES` (name, description, dependencies). It holds only
   `@main`; its code lives in a module, where tests reach it.
+- Run an executable from a test (one that starts a child process, sends it a signal and reads its
+  output): the test target's name and the executables in `TEST_EXECUTABLES`
+  (`{"<Target>Tests": ["<Executable>"]}`), then `just modules`. Bazel puts each in the target's
+  swift_test runfiles (`data`) and sets a variable named after it to its path there (`env`);
+  SwiftPM and `just mutate` build it beside the test bundle, where a test that finds no variable
+  looks. The child inherits the mutant's switch, so `just mutate` reaches the code it runs.
+  `check()` refuses a name that isn't a test target or an executable, and a simulator-only target.
+  On Windows the child is `<Name>.exe`, and Foundation's `Process` can't give it a console group
+  of its own: `docs/agents/windows.md` (Child processes) says how a test finds and signals it.
+  WASI's test runners can't start a process; `WASI_EXECUTABLES` runs an executable there instead
+  (`docs/agents/wasm.md`, Executables).
 - Add an example module (a demo app's views, a sample server's routes): a row in `MODULES` and its
   name in `EXAMPLE_MODULES`, then `just modules`. It builds and tests like any module, but has no
   library product, umbrella import or DocC archive, so neither it nor its dependencies ship. Only
@@ -107,5 +118,13 @@ How to add each kind of target or package to `scripts/modules.py`. After any cha
 - A package whose main module takes the project's name (`import SSEService` is the library
   itself) lists it in `MODULES`; the generator then writes no umbrella.
 - A package only Apple platforms build (Objective-C, a wrapper of an Apple framework) goes in
-  `APPLE_ONLY_PACKAGES` too: its products are linked on Apple platforms only, so the targets still
-  build on Linux, and the code that uses them sits under `#if canImport(...)`.
+  `APPLE_ONLY_PACKAGES` too. Package.swift declares it only on an Apple host, since SwiftPM builds
+  every declared package's plugins and an Apple-only package's may not build on Linux, and links
+  its products on Apple platforms only. So the targets still build on Linux, and the code that uses
+  them sits under `#if canImport(...)`.
+- A package that builds everywhere but WebAssembly (one on NIOPosix: Hummingbird, Vapor) goes in
+  `NON_WASI_PACKAGES` too: its products are linked on every other platform, so the package still
+  builds for wasm32-wasi, and the code that uses them sits under `#if canImport(...)`.
+- A package that doesn't build on Windows goes in `NON_WINDOWS_PACKAGES` the same way, and a
+  module, executable or test target that can't goes in `NON_WINDOWS_TARGETS`, with everything that
+  depends on it (`docs/agents/windows.md`).

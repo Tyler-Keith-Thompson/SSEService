@@ -1,0 +1,52 @@
+name: Windows
+
+# SwiftPM's build and tests of the package on Windows, so code under `#if os(Windows)` compiles and
+# runs somewhere. CI calls it on every branch but main, and Release before it releases. A push to a
+# windows-check/ branch runs it alone: `just windows` (scripts/windows_ci.py) pushes HEAD there,
+# waits for this run and deletes the branch. Bazel's Swift rules don't build on Windows, so this is
+# SwiftPM's alone; NON_WINDOWS_PACKAGES and NON_WINDOWS_TARGETS in scripts/modules.py leave out
+# what Windows can't build.
+on:
+  push:
+    branches:
+      - 'windows-check/**'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  swiftpm:
+    name: SwiftPM tests
+    runs-on: windows-2025
+    steps:
+      # Git for Windows checks text out with CRLF line endings, which changes multi-line string
+      # literals and the files tests read.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      # swift.org's Windows toolchain of SWIFT_TOOLCHAIN, a release of the SWIFT every manifest
+      # names: swift.org publishes point releases alone (swift-6.4-RELEASE is a 404).
+      - id: setup-swift
+        uses: compnerd/gha-setup-swift@v0.5.1
+        continue-on-error: true
+        with:
+          swift-version: swift-6.4.3-release
+          swift-build: 6.4.3-RELEASE
+      # The installer sometimes fails because another install is running on the runner (exit 1618,
+      # ERROR_INSTALL_ALREADY_RUNNING); once more after a minute, and a second failure fails the job.
+      - if: steps.setup-swift.outcome == 'failure'
+        run: Start-Sleep -Seconds 60
+      - if: steps.setup-swift.outcome == 'failure'
+        uses: compnerd/gha-setup-swift@v0.5.1
+        with:
+          swift-version: swift-6.4.3-release
+          swift-build: 6.4.3-RELEASE
+      - uses: actions/cache@v6
+        with:
+          path: .build
+          key: swiftpm-windows-${{ runner.arch }}-${{ hashFiles('Package.swift', 'swift/Package.resolved') }}
+          restore-keys: |
+            swiftpm-windows-${{ runner.arch }}-
+      - name: Test
+        run: swift test

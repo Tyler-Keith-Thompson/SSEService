@@ -2,6 +2,9 @@
 // reconnection time in, a wait (or nil, to stop) out. Each test is self-contained. Jitter draws from
 // a seeded SwiftPRNG generator, so a failure reproduces from its seed.
 
+// Not on WASI, which doesn't build ServerSentEvents.
+#if !os(WASI)
+
 import Generators
 import PropertyBased
 import ServerSentEvents
@@ -329,3 +332,5 @@ struct ReconnectionStrategyTests {
         }
     }
 }
+
+#endif

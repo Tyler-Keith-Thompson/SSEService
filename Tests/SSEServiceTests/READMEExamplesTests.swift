@@ -2,6 +2,9 @@
 // sits unchanged between the arrangement around it (a mocked transport, a TestClock) and the
 // assertions.
 
+// Not on WASI, which doesn't build the networking modules these examples use.
+#if !os(WASI)
+
 import Clocks
 import DependencyInjection
 import Foundation
@@ -52,3 +55,5 @@ struct READMEExamplesTests {
         }
     }
 }
+
+#endif

@@ -6,6 +6,9 @@
 // an AsyncStream, and the test writes the response parts itself, so every byte the client sees was
 // written at a point the test chose. channelInactive reaches the test the same way.
 
+// Not on WASI, which doesn't build Connection.
+#if !os(WASI)
+
 import Connection
 import DependencyInjection
 import HTTPTypes
@@ -654,3 +657,5 @@ struct ProductionHTTPTransportTests {
         }
     }
 }
+
+#endif

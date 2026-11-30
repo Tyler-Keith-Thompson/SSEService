@@ -1,12 +1,12 @@
 {
-  "commit": "26631d5c08280a620e071dc6f01f05887ddf28ed",
+  "commit": "74708cc43bfb78d00cc42a93c84a4710e2d88bc2",
   "name": "SSEService",
   "type": "library",
   "benchmarks": false,
   "mutation": false,
   "fuzz": true,
   "differential": false,
-  "wasm": false,
+  "wasm": true,
   "explore": false,
   "views": false,
   "examples": false,
@@ -20,5 +20,6 @@
   "fly": false,
   "database": false,
   "ci": true,
-  "trunk": false
+  "trunk": false,
+  "windows": true
 }

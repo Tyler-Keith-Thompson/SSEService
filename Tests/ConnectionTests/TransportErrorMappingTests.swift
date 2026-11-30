@@ -2,6 +2,9 @@
 // tests reach most cases end to end; this pins every row, including the timeouts, which a local
 // server can't produce without waiting out a real clock. Each test is self-contained.
 
+// Not on WASI, which doesn't build Connection.
+#if !os(WASI)
+
 import AsyncHTTPClient
 import Connection
 import NIOCore
@@ -88,3 +91,5 @@ struct TransportErrorMappingTests {
         #expect(actual == expected)
     }
 }
+
+#endif

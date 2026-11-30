@@ -8,6 +8,7 @@ replaces the previous ones in every other file that names them (`SWIFT_SITES`), 
 in `tools/swift_version.bzl`. Never edit a version in those files by hand. `just template-update`
 keeps the project's versions, and says when the template's have passed them.
 The fuzz targets build with `SWIFT_TOOLCHAIN`.
+`just wasi-test` builds with `SWIFT_TOOLCHAIN` and its WebAssembly SDK.
 CI needs a `swift-bazel` image of the new version, published from the project template's
 `ci-image/build.sh`.
 

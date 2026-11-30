@@ -1,3 +1,7 @@
+// ServerSentEvents isn't built for WASI: it sits on Connection and DependencyInjection, which
+// don't build there.
+#if !os(WASI)
+
 /// Waits the server's reconnection time before every reconnect, or a default when the server
 /// hasn't set one, and never stops: the behavior the WHATWG HTML standard gives an event source.
 ///
@@ -43,3 +47,5 @@ extension ReconnectionStrategy where Self == ReconnectionTimeStrategy {
         ReconnectionTimeStrategy(default: defaultReconnectionTime)
     }
 }
+
+#endif

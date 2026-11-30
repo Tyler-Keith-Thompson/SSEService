@@ -4,6 +4,9 @@
 // test yields. Tests that read a body to its end reconnect `.never`, so the end ends the sequence;
 // EventSourceReconnectionTests covers what happens otherwise.
 
+// Not on WASI, which doesn't build ServerSentEvents.
+#if !os(WASI)
+
 import Clocks
 import Connection
 import DependencyInjection
@@ -812,3 +815,5 @@ struct EventSourceTests {
         }
     }
 }
+
+#endif

@@ -1,3 +1,7 @@
+// Connection isn't built for WASI: AsyncHTTPClient, swift-nio and DependencyInjection don't build
+// there (NON_WASI_PACKAGES).
+#if !os(WASI)
+
 import HTTPTypes
 import Mockable
 
@@ -19,3 +23,5 @@ public protocol HTTPTransport: Sendable {
     /// - Throws: ``TransportError`` when no response head arrives.
     func send(_ request: HTTPRequest, body: [UInt8]?) async throws(TransportError) -> StreamingResponse
 }
+
+#endif

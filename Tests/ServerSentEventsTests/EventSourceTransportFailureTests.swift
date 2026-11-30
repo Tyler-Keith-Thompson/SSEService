@@ -6,6 +6,9 @@
 // (a refused send, a body that times out or isn't valid HTTP, a cancel while waiting to
 // reconnect) aren't repeated here.
 
+// Not on WASI, which doesn't build ServerSentEvents.
+#if !os(WASI)
+
 import Clocks
 import Connection
 import DependencyInjection
@@ -402,3 +405,5 @@ struct EventSourceTransportFailureTests {
         }
     }
 }
+
+#endif

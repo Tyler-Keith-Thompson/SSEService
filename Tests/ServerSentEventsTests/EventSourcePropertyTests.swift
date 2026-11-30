@@ -2,6 +2,9 @@
 // serializer in the test and split into random chunks, come out of the production EventSource as
 // the same events. Each test is self-contained; see EventSourceTests.swift.
 
+// Not on WASI, which doesn't build ServerSentEvents.
+#if !os(WASI)
+
 import Clocks
 import Connection
 import DependencyInjection
@@ -90,3 +93,5 @@ struct EventSourcePropertyTests {
         }
     }
 }
+
+#endif

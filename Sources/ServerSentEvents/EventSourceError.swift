@@ -1,3 +1,7 @@
+// ServerSentEvents isn't built for WASI: it sits on Connection and DependencyInjection, which
+// don't build there.
+#if !os(WASI)
+
 import HTTPTypes
 
 // Flat cases that mirror TransportError's, rather than a `transport(TransportError)` case, because
@@ -45,3 +49,5 @@ public enum EventSourceError: Error, Hashable {
     /// type asked for. The sequence ends; the stream isn't retried.
     case undecodableData
 }
+
+#endif

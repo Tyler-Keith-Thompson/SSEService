@@ -1,3 +1,7 @@
+// Connection isn't built for WASI: AsyncHTTPClient, swift-nio and DependencyInjection don't build
+// there (NON_WASI_PACKAGES).
+#if !os(WASI)
+
 extension StreamingResponse {
     /// The body of a ``StreamingResponse``: its bytes, one chunk per element, each delivered as it
     /// arrives.
@@ -92,3 +96,5 @@ private struct Infallible<Base: AsyncSequence<[UInt8], Never> & Sendable>: Async
         }
     }
 }
+
+#endif

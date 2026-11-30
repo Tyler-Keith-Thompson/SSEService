@@ -1,3 +1,7 @@
+// Connection isn't built for WASI: AsyncHTTPClient, swift-nio and DependencyInjection don't build
+// there (NON_WASI_PACKAGES).
+#if !os(WASI)
+
 import AsyncHTTPClient
 import NIOHTTP1
 
@@ -51,3 +55,5 @@ extension TransportError {
         }
     }
 }
+
+#endif

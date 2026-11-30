@@ -3,5 +3,9 @@
 // Umbrella: `import SSEService` imports every module.
 
 @_exported import EventStream
+#if !os(Windows)
 @_exported import Connection
+#endif
+#if !os(Windows)
 @_exported import ServerSentEvents
+#endif

@@ -9,6 +9,44 @@ import PackageDescription
 // Every target directory holds a BUILD.bazel, which SwiftPM must be told to ignore.
 let bazelFiles = ["BUILD.bazel"]
 
+// The WebAssembly test run (scripts/wasi_test.py) sets SSESERVICE_WASI_TESTS to a comma-separated
+// list of test targets: the package then declares only those, as one binary of every target
+// can pass wasmtime's limit of a million functions, and leaves out each test file with an exit
+// test, since WASI cannot start a child process. Unset, nothing changes.
+let wasiTests = Context.environment["SSESERVICE_WASI_TESTS"].map { Set($0.split(separator: ",").map(String.init)) }
+
+func testExcludes(_ excludes: [String], wasi exitTestFiles: [String]) -> [String] {
+    wasiTests == nil ? excludes : excludes + exitTestFiles
+}
+
+// Where the packages that don't build for WebAssembly have their products linked: every
+// platform but WASI (NON_WASI_PACKAGES in scripts/modules.py).
+let nonWASIPlatforms: [Platform] = [
+    .macOS, .macCatalyst, .iOS, .tvOS, .watchOS, .visionOS, .driverKit,
+    .linux, .windows, .android, .openbsd,
+]
+
+// Where the packages that don't build for Windows have their products linked: every platform
+// but Windows (NON_WINDOWS_PACKAGES in scripts/modules.py).
+let nonWindowsPlatforms: [Platform] = [
+    .macOS, .macCatalyst, .iOS, .tvOS, .watchOS, .visionOS, .driverKit,
+    .linux, .android, .wasi, .openbsd,
+]
+
+// Where the packages that build for neither WebAssembly nor Windows have their products linked.
+let nonWASIOrWindowsPlatforms: [Platform] = [
+    .macOS, .macCatalyst, .iOS, .tvOS, .watchOS, .visionOS, .driverKit,
+    .linux, .android, .openbsd,
+]
+
+// The targets Windows doesn't build (NON_WINDOWS_TARGETS in scripts/modules.py): there the
+// package leaves them out, with their products.
+#if os(Windows)
+let nonWindowsTargets: Set<String> = ["Connection", "ServerSentEvents", "ConnectionTests", "ServerSentEventsTests", "SSEServiceTests"]
+#else
+let nonWindowsTargets: Set<String> = []
+#endif
+
 // Typed arrays of their own: as one `Package(...)` expression, a large manifest is too big for
 // the type checker.
 let products: [Product] = [
@@ -20,7 +58,7 @@ let products: [Product] = [
 
 let dependencies: [Package.Dependency] = [
     .package(url: "https://github.com/x-sheep/swift-property-based", from: "2.0.1"),
-    .package(url: "https://github.com/Tyler-Keith-Thompson/SwiftPRNG", from: "0.0.1"),
+    .package(url: "https://github.com/Tyler-Keith-Thompson/SwiftPRNG", .upToNextMinor(from: "0.0.1")),
     .package(url: "https://github.com/Kolos65/Mockable", .upToNextMinor(from: "0.6.5")),
     .package(url: "https://github.com/Tyler-Keith-Thompson/DependencyInjection", from: "1.0.23"),
     .package(url: "https://github.com/apple/swift-http-types", from: "1.8.0"),
@@ -35,27 +73,27 @@ let targets: [Target] = [
     // Server-Sent Events
     .target(name: "EventStream", exclude: bazelFiles),
     // Networking
-    .target(name: "Connection", dependencies: [.product(name: "HTTPTypes", package: "swift-http-types"), .product(name: "DependencyInjection", package: "dependencyinjection"), .product(name: "Mockable", package: "mockable"), .product(name: "AsyncHTTPClient", package: "async-http-client"), .product(name: "NIOCore", package: "swift-nio"), .product(name: "NIOHTTP1", package: "swift-nio"), .product(name: "Logging", package: "swift-log")], exclude: bazelFiles, swiftSettings: [.define("MOCKING", .when(configuration: .debug))]),
+    .target(name: "Connection", dependencies: [.product(name: "HTTPTypes", package: "swift-http-types"), .product(name: "DependencyInjection", package: "dependencyinjection", condition: .when(platforms: nonWASIOrWindowsPlatforms)), .product(name: "Mockable", package: "mockable"), .product(name: "AsyncHTTPClient", package: "async-http-client", condition: .when(platforms: nonWASIOrWindowsPlatforms)), .product(name: "NIOCore", package: "swift-nio", condition: .when(platforms: nonWASIOrWindowsPlatforms)), .product(name: "NIOHTTP1", package: "swift-nio", condition: .when(platforms: nonWASIOrWindowsPlatforms)), .product(name: "Logging", package: "swift-log")], exclude: bazelFiles, swiftSettings: [.define("MOCKING", .when(configuration: .debug))]),
     // Server-Sent Events
-    .target(name: "ServerSentEvents", dependencies: ["EventStream", "Connection", .product(name: "HTTPTypes", package: "swift-http-types"), .product(name: "DependencyInjection", package: "dependencyinjection"), .product(name: "Mockable", package: "mockable"), .product(name: "Clocks", package: "swift-clocks"), .product(name: "Sampling", package: "swiftprng"), .product(name: "Logging", package: "swift-log"), .product(name: "Afluent", package: "afluent")], exclude: bazelFiles, swiftSettings: [.define("MOCKING", .when(configuration: .debug))]),
+    .target(name: "ServerSentEvents", dependencies: ["EventStream", "Connection", .product(name: "HTTPTypes", package: "swift-http-types"), .product(name: "DependencyInjection", package: "dependencyinjection", condition: .when(platforms: nonWASIOrWindowsPlatforms)), .product(name: "Mockable", package: "mockable"), .product(name: "Clocks", package: "swift-clocks"), .product(name: "Sampling", package: "swiftprng"), .product(name: "Logging", package: "swift-log"), .product(name: "Afluent", package: "afluent")], exclude: bazelFiles, swiftSettings: [.define("MOCKING", .when(configuration: .debug))]),
 
     // Umbrella: `import SSEService` imports every module.
-    .target(name: "SSEService", dependencies: ["EventStream", "Connection", "ServerSentEvents"], exclude: bazelFiles),
+    .target(name: "SSEService", dependencies: ["EventStream", "Connection", "ServerSentEvents"].filter { !nonWindowsTargets.contains($0) }.map { Target.Dependency.target(name: $0) }, exclude: bazelFiles),
 
     // Shared fixtures (data only) for every test target.
     .target(name: "SSEServiceTestSupport", path: "Tests/SSEServiceTestSupport", exclude: bazelFiles),
 
-    .testTarget(name: "EventStreamTests", dependencies: ["EventStream", "SSEServiceTestSupport", .product(name: "PropertyBased", package: "swift-property-based"), .product(name: "Generators", package: "swiftprng"), .product(name: "Sampling", package: "swiftprng")], exclude: bazelFiles),
-    .testTarget(name: "ConnectionTests", dependencies: ["Connection", "SSEServiceTestSupport", .product(name: "HTTPTypes", package: "swift-http-types"), .product(name: "DependencyInjection", package: "dependencyinjection"), .product(name: "Mockable", package: "mockable"), .product(name: "PropertyBased", package: "swift-property-based"), .product(name: "AsyncHTTPClient", package: "async-http-client"), .product(name: "NIOCore", package: "swift-nio"), .product(name: "NIOPosix", package: "swift-nio"), .product(name: "NIOHTTP1", package: "swift-nio"), .product(name: "Logging", package: "swift-log")], exclude: bazelFiles),
-    .testTarget(name: "ServerSentEventsTests", dependencies: ["ServerSentEvents", "EventStream", "Connection", "SSEServiceTestSupport", .product(name: "HTTPTypes", package: "swift-http-types"), .product(name: "DependencyInjection", package: "dependencyinjection"), .product(name: "Mockable", package: "mockable"), .product(name: "PropertyBased", package: "swift-property-based"), .product(name: "Generators", package: "swiftprng"), .product(name: "Sampling", package: "swiftprng"), .product(name: "Clocks", package: "swift-clocks"), .product(name: "Logging", package: "swift-log"), .product(name: "Afluent", package: "afluent")], exclude: bazelFiles),
-    .testTarget(name: "SSEServiceTests", dependencies: ["SSEService", .product(name: "HTTPTypes", package: "swift-http-types"), .product(name: "DependencyInjection", package: "dependencyinjection"), .product(name: "Mockable", package: "mockable"), .product(name: "Clocks", package: "swift-clocks"), .product(name: "Logging", package: "swift-log"), .product(name: "Afluent", package: "afluent")], exclude: bazelFiles),
+    .testTarget(name: "EventStreamTests", dependencies: ["EventStream", "SSEServiceTestSupport", .product(name: "PropertyBased", package: "swift-property-based"), .product(name: "Generators", package: "swiftprng"), .product(name: "Sampling", package: "swiftprng")], exclude: testExcludes(bazelFiles, wasi: [])),
+    .testTarget(name: "ConnectionTests", dependencies: ["Connection", "SSEServiceTestSupport", .product(name: "HTTPTypes", package: "swift-http-types"), .product(name: "DependencyInjection", package: "dependencyinjection", condition: .when(platforms: nonWASIOrWindowsPlatforms)), .product(name: "Mockable", package: "mockable"), .product(name: "PropertyBased", package: "swift-property-based"), .product(name: "AsyncHTTPClient", package: "async-http-client", condition: .when(platforms: nonWASIOrWindowsPlatforms)), .product(name: "NIOCore", package: "swift-nio", condition: .when(platforms: nonWASIOrWindowsPlatforms)), .product(name: "NIOPosix", package: "swift-nio", condition: .when(platforms: nonWASIOrWindowsPlatforms)), .product(name: "NIOHTTP1", package: "swift-nio", condition: .when(platforms: nonWASIOrWindowsPlatforms)), .product(name: "Logging", package: "swift-log")], exclude: testExcludes(bazelFiles, wasi: [])),
+    .testTarget(name: "ServerSentEventsTests", dependencies: ["ServerSentEvents", "EventStream", "Connection", "SSEServiceTestSupport", .product(name: "HTTPTypes", package: "swift-http-types"), .product(name: "DependencyInjection", package: "dependencyinjection", condition: .when(platforms: nonWASIOrWindowsPlatforms)), .product(name: "Mockable", package: "mockable"), .product(name: "PropertyBased", package: "swift-property-based"), .product(name: "Generators", package: "swiftprng"), .product(name: "Sampling", package: "swiftprng"), .product(name: "Clocks", package: "swift-clocks"), .product(name: "Logging", package: "swift-log"), .product(name: "Afluent", package: "afluent")], exclude: testExcludes(bazelFiles, wasi: [])),
+    .testTarget(name: "SSEServiceTests", dependencies: ["SSEService", .product(name: "HTTPTypes", package: "swift-http-types"), .product(name: "DependencyInjection", package: "dependencyinjection", condition: .when(platforms: nonWASIOrWindowsPlatforms)), .product(name: "Mockable", package: "mockable"), .product(name: "Clocks", package: "swift-clocks"), .product(name: "Logging", package: "swift-log"), .product(name: "Afluent", package: "afluent")], exclude: testExcludes(bazelFiles, wasi: [])),
 ]
 
 let package = Package(
     name: "SSEService",
     // Keep in step with .bazelrc's --macos_minimum_os.
     platforms: [.macOS(.v15), .iOS(.v18), .tvOS(.v18), .watchOS(.v11), .visionOS(.v2)],
-    products: products,
+    products: products.filter { !nonWindowsTargets.contains($0.name) },
     dependencies: dependencies,
-    targets: targets
+    targets: targets.filter { ($0.type != .test || wasiTests?.contains($0.name) ?? true) && (!nonWindowsTargets.contains($0.name)) }
 )

@@ -1,3 +1,7 @@
+// Connection isn't built for WASI: AsyncHTTPClient, swift-nio and DependencyInjection don't build
+// there (NON_WASI_PACKAGES).
+#if !os(WASI)
+
 import HTTPTypes
 
 /// An HTTP response whose head has arrived and whose body is still arriving.
@@ -25,3 +29,5 @@ public struct StreamingResponse: Sendable {
         self.body = body
     }
 }
+
+#endif

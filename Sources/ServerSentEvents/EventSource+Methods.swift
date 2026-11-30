@@ -1,3 +1,7 @@
+// ServerSentEvents isn't built for WASI: it sits on Connection and DependencyInjection, which
+// don't build there.
+#if !os(WASI)
+
 import Foundation
 import HTTPTypes
 
@@ -105,3 +109,5 @@ extension HTTPRequest {
         self.init(method: method, url: url, headerFields: headerFields)
     }
 }
+
+#endif
