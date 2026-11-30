@@ -84,8 +84,9 @@ How to add each kind of target or package to `scripts/modules.py`. After any cha
   output): the test target's name and the executables in `TEST_EXECUTABLES`
   (`{"<Target>Tests": ["<Executable>"]}`), then `just modules`. Bazel puts each in the target's
   swift_test runfiles (`data`) and sets a variable named after it to its path there (`env`);
-  SwiftPM and `just mutate` build it beside the test bundle, where a test that finds no variable
-  looks. The child inherits the mutant's switch, so `just mutate` reaches the code it runs.
+  SwiftPM builds it beside the test bundle, where a test that finds no variable looks. A mutant's
+  target passes the variable on, and the child inherits the mutant's switch, so `just mutate`
+  reaches the code it runs.
   `check()` refuses a name that isn't a test target or an executable, and a simulator-only target.
   On Windows the child is `<Name>.exe`, and Foundation's `Process` can't give it a console group
   of its own: `docs/agents/windows.md` (Child processes) says how a test finds and signals it.
