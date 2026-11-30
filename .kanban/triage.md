@@ -23,7 +23,8 @@ goal, not a requirement.
 - A `Container` factory for the client, tests with a mocked transport, fuzz targets for the
   parser, property tests, DocC and README examples (the examples are tests).
 - Building and testing on macOS, iOS, tvOS, watchOS and visionOS (the template's simulator
-  targets), plus Linux on CI where the transport supports it.
+  targets) and on Linux, networking tests included, plus any other platform Swift runs on that
+  the transport can reach (D7).
 
 ## Not in scope
 - N1. A server, or SSE serving helpers. This is a client; serving belongs in a `server`-type
@@ -92,14 +93,24 @@ goal, not a requirement.
 - D5. watchOS gets no `URLSession` fallback transport: its buffering defeats real-time delivery.
   watchOS uses the same transport as every other platform, even where watchOS restricts the
   low-level networking it relies on. A request for a buffering fallback on any platform is rejected.
+- D6. Reconnection does only what the spec says. A 5xx ends the stream like any other non-200
+  status (D3), and there is no default cap on reconnect attempts and no backoff ceiling. Callers
+  who want retries on server errors, caps or backoff chain their own Afluent operators onto the
+  stream, so the API keeps those composable rather than building them in.
+- D7. Platforms: as broad as Swift and the transport allow. Apple platforms and Linux are built
+  and tested on CI, Linux's local-server networking tests included. Android, Windows and WASI are
+  wanted wherever AsyncHTTPClient and swift-nio build there. Modules without networking (the
+  parser) build everywhere, WASI included. A request that narrows platform support is rejected.
+- D8. SSEService stays independent of RESTService. Both share swift-http-types as the HTTP
+  vocabulary; RESTService is built on `URLSession` (D1) and re-exports its own dependencies. If
+  both ever need the same typed vocabulary, it moves to a small package on swift-http-types.
+- D9. Decoding event `data` belongs in the core, through an extension point so callers plug in
+  their own formats. JSON through `Codable` is the built-in one, not the only one.
+- D10. Logging is configured by the caller. The library logs through an injected swift-log
+  `Logger` (`Container.eventSourceLogger`), whose `LogHandler` routes to OSLog, a swift-log
+  backend or anything else the caller picks. No global `LoggingSystem` bootstrap in the library.
+- D11. Minimum OS versions may rise whenever a newer OS release offers something that helps;
+  the template's minimums are a floor of convenience, not a commitment.
 
 ## Open questions
-- Beyond Apple platforms and Linux: which of Android, Windows and WASI matter, if any, and should
-  Linux run the networking tests on CI or only build?
-- Should 5xx responses reconnect by default (the concept retried server errors), and is there a
-  default cap on reconnect attempts or a backoff ceiling?
-- Does SSEService share request or HTTP vocabulary types with RESTService (a dependency on it), or
-  stay independent?
-- Is decoding event `data` (Codable JSON) part of the core, or an operator callers add?
-- Logging: swift-log per AGENTS.md, or something the owner's apps already use?
-- Do the template's minimum OS versions (iOS 18, macOS 15, watchOS 11, tvOS 18, visionOS 2) stand?
+- None open.
