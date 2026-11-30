@@ -89,11 +89,11 @@ goal, not a requirement.
   ends the stream with a typed error and no reconnect. Other policies are opt-in strategies.
 - D4. Events are delivered as an `AsyncSequence` of `Event`; the HTTP methods are spelled as on
   the concept (GET, POST, PUT, PATCH, DELETE with an optional body) but the API is free to change.
+- D5. watchOS gets no `URLSession` fallback transport: its buffering defeats real-time delivery.
+  watchOS uses the same transport as every other platform, even where watchOS restricts the
+  low-level networking it relies on. A request for a buffering fallback on any platform is rejected.
 
 ## Open questions
-- watchOS: low-level networking (Network.framework, which swift-nio uses there) is restricted for
-  most watchOS apps. Should watchOS fall back to a `URLSession` transport despite its buffering, or
-  is a build-only watchOS target enough?
 - Beyond Apple platforms and Linux: which of Android, Windows and WASI matter, if any, and should
   Linux run the networking tests on CI or only build?
 - Should 5xx responses reconnect by default (the concept retried server errors), and is there a
