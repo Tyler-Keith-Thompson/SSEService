@@ -6,6 +6,7 @@ module, in their own package so the library never links the fuzzer runtime.
 | Target | Checks against |
 |---|---|
 | `FuzzEventStream` | Sequences of field changes (strings from a small alphabet with combining accents, an emoji and line feeds; IDs and retries set and cleared): every field matches the model after every change; an earlier copy unchanged; equality and hashing with an event rebuilt from the model. Streams built from fragments that hit every parsing rule, fed to `EventStreamParser` in fuzz-chosen chunks: after every chunk, the events dispatched so far match `ParserModel` on the bytes so far; after `finish()`, the events, last event ID and reconnection time match |
+| `FuzzServerSentEvents` | Lists of events whose data joins fragments of valid, mistyped, truncated and non-JSON text, decoded by a `JSONDecoder` with default or snake-case keys, sometimes followed by an upstream failure. Every `next()` of `DecodedEventSourceSequence` matches a model that decodes each event on its own: the value, `undecodableData` at the first event it can't decode, the upstream error unchanged, then `nil`. The sequence is iterated twice |
 
 Each target reads its input as a sequence of small choices (`FuzzInput`): an operation and its
 arguments. Every byte string decodes, and a mutation of one byte changes one choice, so libFuzzer
