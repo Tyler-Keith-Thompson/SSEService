@@ -32,8 +32,10 @@ swift_library(
         "@swiftpkg_mockable//:Mockable",
         "@swiftpkg_swift_property_based//:PropertyBased",
         "@swiftpkg_swiftprng//:Generators",
+        "@swiftpkg_swiftprng//:Sampling",
         "@swiftpkg_swift_clocks//:Clocks",
         "@swiftpkg_swift_log//:Logging",
+        "@swiftpkg_afluent//:Afluent",
     ],
 )
 
@@ -80,8 +82,10 @@ swift_library(
         "@swiftpkg_mockable//:Mockable",
         "@swiftpkg_swift_property_based//:PropertyBased",
         "@swiftpkg_swiftprng//:Generators",
+        "@swiftpkg_swiftprng//:Sampling",
         "@swiftpkg_swift_clocks//:Clocks",
         "@swiftpkg_swift_log//:Logging",
+        "@swiftpkg_afluent//:Afluent",
     ],
 )
 
@@ -130,8 +134,10 @@ swift_library(
         "@swiftpkg_mockable//:Mockable",
         "@swiftpkg_swift_property_based//:PropertyBased",
         "@swiftpkg_swiftprng//:Generators",
+        "@swiftpkg_swiftprng//:Sampling",
         "@swiftpkg_swift_clocks//:Clocks",
         "@swiftpkg_swift_log//:Logging",
+        "@swiftpkg_afluent//:Afluent",
     ],
 )
 
@@ -195,8 +201,10 @@ swift_library(
         "@swiftpkg_mockable//:Mockable",
         "@swiftpkg_swift_property_based//:PropertyBased",
         "@swiftpkg_swiftprng//:Generators",
+        "@swiftpkg_swiftprng//:Sampling",
         "@swiftpkg_swift_clocks//:Clocks",
         "@swiftpkg_swift_log//:Logging",
+        "@swiftpkg_afluent//:Afluent",
     ],
 )
 
@@ -260,8 +268,10 @@ swift_library(
         "@swiftpkg_mockable//:Mockable",
         "@swiftpkg_swift_property_based//:PropertyBased",
         "@swiftpkg_swiftprng//:Generators",
+        "@swiftpkg_swiftprng//:Sampling",
         "@swiftpkg_swift_clocks//:Clocks",
         "@swiftpkg_swift_log//:Logging",
+        "@swiftpkg_afluent//:Afluent",
     ],
 )
 

@@ -1,6 +1,6 @@
 # Streaming events
 
-Open a stream, keep it connected, change its requests, log it and test it.
+Open a stream, keep it connected, change its requests, decode its events, log it and test it.
 
 ## Overview
 
@@ -110,6 +110,71 @@ let events = eventSource.get(url).modifyingRequest { request in
     var request = request
     request.headerFields[.authorization] = "Bearer \(try await tokens.current())"
     return request
+}
+```
+
+### Decode
+
+``/ServerSentEvents/EventSourceSequence/decoded(as:)`` decodes each event's `data` as JSON into a
+`Decodable` type. Each value arrives as soon as its event does. The returned
+``/ServerSentEvents/DecodedEventSourceSequence`` reconnects just as the events do. Call
+`reconnecting(with:)` and `modifyingRequest(_:)` before `decoded(as:)`, since the decoded sequence
+doesn't have them:
+
+```swift
+struct Score: Decodable, Sendable {
+    let team: String
+    let points: Int
+}
+
+var scores: [Score] = []
+for try await score in eventSource.get(url).decoded(as: Score.self) {
+    scores.append(score)
+}
+```
+
+An event whose data the decoder can't decode ends the sequence with `undecodableData`. Any
+other error comes through unchanged from the event source.
+
+``/ServerSentEvents/EventSourceSequence/decoded(as:decoder:)`` takes the decoder. Pass a
+`JSONDecoder` you've configured, or decode another format with any type that conforms to
+Afluent's `TopLevelDecoder` with `Data` as its input. The decoder gets each event's data as
+UTF-8 bytes. Writing one takes `import Afluent` and the Afluent product in your
+target's dependencies. In a file that also imports Combine, which declares a `TopLevelDecoder`
+of its own, spell it `Afluent.TopLevelDecoder`. A decoder that conforms only to Combine's, such
+as `PropertyListDecoder`, needs one line first:
+`extension PropertyListDecoder: @retroactive Afluent.TopLevelDecoder {}`.
+
+This decoder reads form-encoded data, `name=Ada&role=admin`, into any type whose properties are
+strings:
+
+```swift
+import Afluent
+import Foundation
+
+struct FormDecoder: TopLevelDecoder, Sendable {
+    struct MissingSeparator: Error {}
+
+    func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
+        var fields: [String: String] = [:]
+        for pair in String(decoding: data, as: UTF8.self).split(separator: "&") {
+            guard let separator = pair.firstIndex(of: "=") else {
+                throw MissingSeparator()
+            }
+            fields[String(pair[..<separator])] = String(pair[pair.index(after: separator)...])
+        }
+        return try JSONDecoder().decode(type, from: JSONEncoder().encode(fields))
+    }
+}
+
+struct Member: Decodable, Sendable {
+    let name: String
+    let role: String
+}
+
+var members: [Member] = []
+for try await member in eventSource.get(url).decoded(as: Member.self, decoder: FormDecoder()) {
+    members.append(member)
 }
 ```
 

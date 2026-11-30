@@ -333,7 +333,7 @@ extension EventSourceError {
     fileprivate var isTransient: Bool {
         switch self {
         case .connectionFailed, .timedOut, .invalidResponse: true
-        case .unexpectedStatus, .unexpectedContentType, .invalidRequest, .tooManyRedirects, .requestModificationFailed: false
+        case .unexpectedStatus, .unexpectedContentType, .invalidRequest, .tooManyRedirects, .requestModificationFailed, .undecodableData: false
         }
     }
 
@@ -349,6 +349,7 @@ extension EventSourceError {
         case .tooManyRedirects: "tooManyRedirects"
         case .invalidResponse: "invalidResponse"
         case .requestModificationFailed: "requestModificationFailed"
+        case .undecodableData: "undecodableData"
         }
     }
 

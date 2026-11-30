@@ -1,4 +1,6 @@
+import Afluent
 import EventStream
+import Foundation
 import HTTPTypes
 
 /// The events an ``EventSource`` delivers for one request, each as soon as the bytes that complete
@@ -133,6 +135,57 @@ public struct EventSourceSequence: AsyncSequence, Sendable {
         case .events, .failed:
             self
         }
+    }
+
+    /// The values the events' data holds, decoded as JSON.
+    ///
+    /// ```swift
+    /// struct Score: Decodable, Sendable {
+    ///     let team: String
+    ///     let points: Int
+    /// }
+    ///
+    /// for try await score in eventSource.get(url).decoded(as: Score.self) {
+    ///     print(score.team, score.points)
+    /// }
+    /// ```
+    ///
+    /// Each event's `data` is decoded by a `JSONDecoder` with its default strategies as soon as the
+    /// event arrives. ``decoded(as:decoder:)`` takes a decoder configured otherwise, or one for
+    /// another format.
+    ///
+    /// - Parameter type: The type each event's data holds.
+    /// - Returns: The values, in the order their events arrive. An event whose data isn't JSON for
+    ///   `type` ends them with ``EventSourceError/undecodableData``.
+    /// - Complexity: O(1).
+    public func decoded<Value: Decodable & Sendable>(as type: Value.Type) -> DecodedEventSourceSequence<Value, JSONDecoder> {
+        decoded(as: type, decoder: JSONDecoder())
+    }
+
+    /// The values the events' data holds, decoded by a decoder you supply.
+    ///
+    /// ```swift
+    /// let decoder = JSONDecoder()
+    /// decoder.keyDecodingStrategy = .convertFromSnakeCase
+    /// let scores = eventSource.get(url).decoded(as: Score.self, decoder: decoder)
+    /// ```
+    ///
+    /// Any type that conforms to Afluent's `TopLevelDecoder` with `Data` as its input decodes
+    /// events, so a format of your own needs only that conformance. The decoder gets each event's
+    /// `data` as UTF-8 bytes, as soon as the event arrives. Next to `import Combine`, spell the
+    /// protocol `Afluent.TopLevelDecoder`, as Combine declares one of the same name.
+    ///
+    /// Call ``reconnecting(with:)`` and ``modifyingRequest(_:)`` first: the decoded sequence
+    /// doesn't have them.
+    ///
+    /// - Parameters:
+    ///   - type: The type each event's data holds.
+    ///   - decoder: Decodes each event's data into a `Value`.
+    /// - Returns: The values, in the order their events arrive. An event whose data `decoder`
+    ///   throws on ends them with ``EventSourceError/undecodableData``.
+    /// - Complexity: O(1).
+    public func decoded<Value: Decodable & Sendable, Decoder: TopLevelDecoder & Sendable>(as type: Value.Type, decoder: Decoder) -> DecodedEventSourceSequence<Value, Decoder> where Decoder.Input == Data {
+        DecodedEventSourceSequence(events: self, decoder: decoder)
     }
 
     public func makeAsyncIterator() -> AsyncIterator {

@@ -41,4 +41,7 @@ public enum EventSourceError: Error, Hashable {
     /// A modifier from ``EventSourceSequence/modifyingRequest(_:)`` threw while the iterating task
     /// wasn't cancelled, so nothing was sent. The stream isn't retried.
     case requestModificationFailed
+    /// The decoder of a ``DecodedEventSourceSequence`` couldn't decode an event's data into the
+    /// type asked for. The sequence ends; the stream isn't retried.
+    case undecodableData
 }

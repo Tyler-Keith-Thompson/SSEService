@@ -17,5 +17,6 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-nio.git", from: "2.100.0"),
         .package(url: "https://github.com/pointfreeco/swift-clocks", from: "1.1.1"),
         .package(url: "https://github.com/apple/swift-log.git", from: "1.17.2"),
+        .package(url: "https://github.com/Tyler-Keith-Thompson/Afluent", from: "1.1.55"),
     ]
 )

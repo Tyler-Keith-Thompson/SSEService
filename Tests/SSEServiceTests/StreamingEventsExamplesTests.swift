@@ -2,6 +2,7 @@
 // code. Each example's body sits unchanged between the arrangement around it (a mocked transport,
 // a TestClock) and the assertions.
 
+import Afluent
 import Clocks
 import DependencyInjection
 import Foundation
@@ -81,5 +82,72 @@ struct StreamingEventsExamplesTests {
                 .send(.matching { $0.headerFields[.authorization] == "Bearer fresh" }, body: .any)
                 .called(.exactly(2))
         }
+    }
+
+    @Test("Decode: the JSON example collects each event's score in order")
+    func decodesJSON() async throws {
+        let url = try #require(URL(string: "https://example.com/scores"))
+        let (events, continuation) = AsyncStream<Event>.makeStream()
+        continuation.yield(Event(data: #"{"team":"red","points":3}"#))
+        continuation.yield(Event(data: #"{"team":"blue","points":1}"#))
+        continuation.finish()
+        let eventSource = MockEventSource()
+        given(eventSource).events(for: .any, body: .any).willReturn(EventSourceSequence(events))
+        let expectedTeams = ["red", "blue"]
+        let expectedPoints = [3, 1]
+
+        struct Score: Decodable, Sendable {
+            let team: String
+            let points: Int
+        }
+
+        var scores: [Score] = []
+        for try await score in eventSource.get(url).decoded(as: Score.self) {
+            scores.append(score)
+        }
+
+        #expect(scores.map(\.team) == expectedTeams)
+        #expect(scores.map(\.points) == expectedPoints)
+    }
+
+    @Test("Decode: the form decoder example reads name=Ada&role=admin into a member")
+    func decodesForm() async throws {
+        let url = try #require(URL(string: "https://example.com/members"))
+        let (events, continuation) = AsyncStream<Event>.makeStream()
+        continuation.yield(Event(data: "name=Ada&role=admin"))
+        continuation.yield(Event(data: "role=viewer&name=Grace"))
+        continuation.finish()
+        let eventSource = MockEventSource()
+        given(eventSource).events(for: .any, body: .any).willReturn(EventSourceSequence(events))
+        let expectedNames = ["Ada", "Grace"]
+        let expectedRoles = ["admin", "viewer"]
+
+        struct FormDecoder: TopLevelDecoder, Sendable {
+            struct MissingSeparator: Error {}
+
+            func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
+                var fields: [String: String] = [:]
+                for pair in String(decoding: data, as: UTF8.self).split(separator: "&") {
+                    guard let separator = pair.firstIndex(of: "=") else {
+                        throw MissingSeparator()
+                    }
+                    fields[String(pair[..<separator])] = String(pair[pair.index(after: separator)...])
+                }
+                return try JSONDecoder().decode(type, from: JSONEncoder().encode(fields))
+            }
+        }
+
+        struct Member: Decodable, Sendable {
+            let name: String
+            let role: String
+        }
+
+        var members: [Member] = []
+        for try await member in eventSource.get(url).decoded(as: Member.self, decoder: FormDecoder()) {
+            members.append(member)
+        }
+
+        #expect(members.map(\.name) == expectedNames)
+        #expect(members.map(\.role) == expectedRoles)
     }
 }

@@ -19,6 +19,7 @@ swift_library(
         "@swiftpkg_swift_clocks//:Clocks",
         "@swiftpkg_swiftprng//:Sampling",
         "@swiftpkg_swift_log//:Logging",
+        "@swiftpkg_afluent//:Afluent",
     ],
     visibility = ["//visibility:public"],
 )

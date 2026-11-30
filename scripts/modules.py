@@ -58,6 +58,9 @@ PACKAGES = [
     # Logger, which the transport and the event source log through and hand to AsyncHTTPClient;
     # callers register their own (Container.eventSourceLogger) with whatever LogHandler they use.
     ("swift-log", "https://github.com/apple/swift-log.git", "1.17.2"),
+    # TopLevelDecoder, the extension point EventSourceSequence.decoded(as:decoder:) decodes each
+    # event's data through (charter D9), which JSONDecoder already conforms to there.
+    ("afluent", "https://github.com/Tyler-Keith-Thompson/Afluent", "1.1.55"),
 ]
 
 # Packages that only Apple platforms build (Objective-C, or wrappers of Apple frameworks), by
@@ -142,7 +145,7 @@ MODULES = [
     # Networking
     ("Connection", "Networking", "The HTTP transport seam: a request in, the response head and its body's chunks out.", ["swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "async-http-client/AsyncHTTPClient", "swift-nio/NIOCore", "swift-nio/NIOHTTP1", "swift-log/Logging"]),
     # Server-Sent Events, over the network
-    ("ServerSentEvents", "Server-Sent Events", "EventSource, the client that sends a request and delivers its text/event-stream response as events.", ["EventStream", "Connection", "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "swift-clocks/Clocks", "swiftprng/Sampling", "swift-log/Logging"]),
+    ("ServerSentEvents", "Server-Sent Events", "EventSource, the client that sends a request and delivers its text/event-stream response as events.", ["EventStream", "Connection", "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "swift-clocks/Clocks", "swiftprng/Sampling", "swift-log/Logging", "afluent/Afluent"]),
 ]
 
 # Modules only iOS builds: SwiftUI views and what they draw with. Bazel builds them for the
@@ -247,8 +250,8 @@ EXECUTABLES = [
 TEST_TARGETS = [
     ("EventStreamTests", ["EventStream", TEST_SUPPORT, "swift-property-based/PropertyBased", "swiftprng/Generators", "swiftprng/Sampling"]),
     ("ConnectionTests", ["Connection", TEST_SUPPORT, "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "swift-property-based/PropertyBased", "async-http-client/AsyncHTTPClient", "swift-nio/NIOCore", "swift-nio/NIOPosix", "swift-nio/NIOHTTP1", "swift-log/Logging"]),
-    ("ServerSentEventsTests", ["ServerSentEvents", "EventStream", "Connection", TEST_SUPPORT, "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "swift-property-based/PropertyBased", "swiftprng/Generators", "swift-clocks/Clocks", "swift-log/Logging"]),
-    (f"{PROJECT}Tests", [PROJECT, "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "swift-clocks/Clocks", "swift-log/Logging"]),
+    ("ServerSentEventsTests", ["ServerSentEvents", "EventStream", "Connection", TEST_SUPPORT, "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "swift-property-based/PropertyBased", "swiftprng/Generators", "swiftprng/Sampling", "swift-clocks/Clocks", "swift-log/Logging", "afluent/Afluent"]),
+    (f"{PROJECT}Tests", [PROJECT, "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "swift-clocks/Clocks", "swift-log/Logging", "afluent/Afluent"]),
 ]
 
 # The modules the test-support target depends on (fixtures are usually written against the
