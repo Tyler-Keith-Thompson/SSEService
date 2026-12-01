@@ -31,6 +31,8 @@ struct EventSourceConnection: AsyncSequence, Sendable {
     let strategy: any ReconnectionStrategy
     /// What runs on the request before each send, in order, each given the one before's result.
     let requestModifiers: [@Sendable (HTTPRequest) async throws -> HTTPRequest]
+    /// The most bytes a line of the stream may hold, or `nil` for no limit.
+    let maximumLineLength: Int?
 
     init(
         transport: any HTTPTransport,
@@ -39,7 +41,8 @@ struct EventSourceConnection: AsyncSequence, Sendable {
         request: HTTPRequest,
         body: [UInt8]?,
         strategy: any ReconnectionStrategy = .reconnectionTime,
-        requestModifiers: [@Sendable (HTTPRequest) async throws -> HTTPRequest] = []
+        requestModifiers: [@Sendable (HTTPRequest) async throws -> HTTPRequest] = [],
+        maximumLineLength: Int? = nil
     ) {
         self.transport = transport
         self.clock = clock
@@ -48,17 +51,24 @@ struct EventSourceConnection: AsyncSequence, Sendable {
         self.body = body
         self.strategy = strategy
         self.requestModifiers = requestModifiers
+        self.maximumLineLength = maximumLineLength
     }
 
     /// The same connection, reconnecting as another strategy says.
     func reconnecting(with strategy: some ReconnectionStrategy) -> EventSourceConnection {
-        EventSourceConnection(transport: transport, clock: clock, logger: logger, request: request, body: body, strategy: strategy, requestModifiers: requestModifiers)
+        EventSourceConnection(transport: transport, clock: clock, logger: logger, request: request, body: body, strategy: strategy, requestModifiers: requestModifiers, maximumLineLength: maximumLineLength)
     }
 
     /// The same connection, with one more modifier run on the request before each send, after the
     /// ones it already has.
     func modifyingRequest(_ modify: @escaping @Sendable (HTTPRequest) async throws -> HTTPRequest) -> EventSourceConnection {
-        EventSourceConnection(transport: transport, clock: clock, logger: logger, request: request, body: body, strategy: strategy, requestModifiers: requestModifiers + [modify])
+        EventSourceConnection(transport: transport, clock: clock, logger: logger, request: request, body: body, strategy: strategy, requestModifiers: requestModifiers + [modify], maximumLineLength: maximumLineLength)
+    }
+
+    /// The same connection, ending with ``EventSourceError/lineTooLong`` once a line holds more
+    /// than `maximum` bytes.
+    func limitingLineLength(to maximum: Int) -> EventSourceConnection {
+        EventSourceConnection(transport: transport, clock: clock, logger: logger, request: request, body: body, strategy: strategy, requestModifiers: requestModifiers, maximumLineLength: maximum)
     }
 
     func makeAsyncIterator() -> AsyncIterator {
@@ -69,11 +79,13 @@ struct EventSourceConnection: AsyncSequence, Sendable {
         typealias Element = Event
         typealias Failure = EventSourceError
 
-        /// Where the connection is: about to send, reading the body, waiting to reconnect, or done.
+        /// Where the connection is: about to send, reading the body, waiting to reconnect, ending
+        /// with an error once the events before it are returned, or done.
         private enum State {
             case connecting
             case open(StreamingResponse.Body.AsyncIterator)
             case waiting(Duration)
+            case failing(EventSourceError)
             case closed
         }
 
@@ -100,7 +112,7 @@ struct EventSourceConnection: AsyncSequence, Sendable {
             sent = connection.request
             // Starting from the caller's own `Last-Event-ID`, a stream resumed from a saved ID
             // keeps resuming from it until the server sends another.
-            parser = EventStreamParser(lastEventID: connection.request.headerFields[.lastEventID] ?? "")
+            parser = EventStreamParser(lastEventID: connection.request.headerFields[.lastEventID] ?? "", maximumLineLength: connection.maximumLineLength)
             strategy = connection.strategy
         }
 
@@ -112,6 +124,10 @@ struct EventSourceConnection: AsyncSequence, Sendable {
                 switch state {
                 case .closed:
                     return nil
+                case .failing(let error):
+                    close()
+                    connection.logger.error("Event stream failed", metadata: sent.logMetadata(failure: error, attempt: attempts))
+                    throw error
                 case .waiting(let delay):
                     do {
                         try await connection.clock.sleep(for: delay)
@@ -164,7 +180,15 @@ struct EventSourceConnection: AsyncSequence, Sendable {
                         attempts = 0
                     }
                     state = .open(body)
-                    pending = parser.parse(chunk).makeIterator()
+                    var events: [Event] = []
+                    do throws(LineTooLong) {
+                        try parser.parse(chunk, into: &events)
+                    } catch {
+                        // Not a reconnect: the same server would likely send the same line again.
+                        // The events before the line are returned first.
+                        state = .failing(.lineTooLong)
+                    }
+                    pending = events.makeIterator()
                 }
             }
         }
@@ -337,7 +361,7 @@ extension EventSourceError {
     fileprivate var isTransient: Bool {
         switch self {
         case .connectionFailed, .timedOut, .invalidResponse: true
-        case .unexpectedStatus, .unexpectedContentType, .invalidRequest, .tooManyRedirects, .requestModificationFailed, .undecodableData: false
+        case .unexpectedStatus, .unexpectedContentType, .invalidRequest, .tooManyRedirects, .requestModificationFailed, .undecodableData, .lineTooLong: false
         }
     }
 
@@ -354,6 +378,7 @@ extension EventSourceError {
         case .invalidResponse: "invalidResponse"
         case .requestModificationFailed: "requestModificationFailed"
         case .undecodableData: "undecodableData"
+        case .lineTooLong: "lineTooLong"
         }
     }
 

@@ -10,7 +10,7 @@ import Testing
 @Suite("EventStreamParser: properties")
 struct EventStreamParserPropertyTests {
     @Test("Serializing random events and parsing them back yields the same events", .tags(.randomized))
-    func roundTrip() async {
+    func roundTrip() async throws {
         // Field values hold no CR, LF or NUL; data lines may hold colons, leading spaces and
         // characters of several bytes.
         let characters: [Character] = ["a", "B", " ", ":", "é", "👋🏽", "\u{FEFF}"]
@@ -46,14 +46,14 @@ struct EventStreamParserPropertyTests {
             }
             var sut = EventStreamParser()
 
-            let actual = sut.parse(Array(serialize().utf8))
+            let actual = try sut.parse(Array(serialize().utf8))
 
             #expect(actual == expected)
         }
     }
 
     @Test("A retry of any run of digits is its base-ten value, clamped to Int64.max", .tags(.randomized))
-    func retryDigitRuns() async {
+    func retryDigitRuns() async throws {
         // Mostly zeros, so runs with long leading zeros and short values stay common alongside
         // runs past Int64's 19 digits.
         let digits: [Character] = ["0", "0", "0", "1", "5", "9"]
@@ -64,21 +64,21 @@ struct EventStreamParserPropertyTests {
             let input = Array("retry: \(run)\n\n".utf8)
             var sut = EventStreamParser()
 
-            _ = sut.parse(input)
+            _ = try sut.parse(input)
 
             #expect(sut.reconnectionTime == expected)
         }
     }
 
     @Test("Parsing never dispatches more events than the stream has blank lines", .tags(.randomized))
-    func boundedByBlankLines() async {
+    func boundedByBlankLines() async throws {
         let bytes: [UInt8] = Array("data: x\r\n:id\0retry9".utf8)
         let input = Gen.element(of: bytes).map { $0! }.array(of: 0 ... 64)
         await propertyCheck(count: 500, input: input) { input in
             let terminators = input.filter { $0 == 0x0A || $0 == 0x0D }.count
             var sut = EventStreamParser()
 
-            let actual = sut.parse(input)
+            let actual = try sut.parse(input)
 
             #expect(actual.count <= terminators / 2)
         }

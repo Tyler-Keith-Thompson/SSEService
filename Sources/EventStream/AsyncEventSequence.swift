@@ -4,7 +4,8 @@
 /// Reach it through the `events` property of any asynchronous sequence of byte chunks. An
 /// ``EventStreamParser`` reads the chunks, so they may be split anywhere. When the base sequence
 /// ends, the event it cut off is discarded and the sequence ends; when the base throws, the
-/// sequence throws the same error.
+/// sequence throws the same error. A line may be any length; to limit it when the server isn't
+/// trusted, read the chunks through ``BoundedAsyncEventSequence`` instead.
 ///
 /// ```swift
 /// for try await event in chunks.events {
@@ -22,7 +23,7 @@ public struct AsyncEventSequence<Base: AsyncSequence>: AsyncSequence where Base.
     }
 
     public func makeAsyncIterator() -> AsyncIterator {
-        AsyncIterator(base: base.makeAsyncIterator())
+        AsyncIterator(events: BoundedAsyncEventSequence(base, maximumLineLength: nil).makeAsyncIterator())
     }
 
     /// The iterator of an ``AsyncEventSequence``.
@@ -30,12 +31,9 @@ public struct AsyncEventSequence<Base: AsyncSequence>: AsyncSequence where Base.
         public typealias Element = Event
         public typealias Failure = Base.Failure
 
-        /// The base's iterator, or `nil` once the base has ended or thrown.
-        private var base: Base.AsyncIterator?
-        private var parser = EventStreamParser()
-        /// The events of the last chunk not yet returned. One chunk can complete several events,
-        /// and each `next()` returns one.
-        private var pending = [Event]().makeIterator()
+        // The bounded sequence's iterator with no limit, so the two share one reading loop and
+        // differ only in the error they throw.
+        private var events: BoundedAsyncEventSequence<Base>.AsyncIterator
 
         /// The stream's last event ID: the value of the most recent `id:` field before a blank
         /// line, or empty when the stream has set none. A reconnect sends it in `Last-Event-ID`.
@@ -43,17 +41,17 @@ public struct AsyncEventSequence<Base: AsyncSequence>: AsyncSequence where Base.
         /// It updates as soon as the chunk holding the blank line is read, so it can run ahead of
         /// the events returned so far, and it is set by blocks with no `data:` that never become
         /// events. It stays readable after the stream ends or throws.
-        public var lastEventID: String { parser.lastEventID }
+        public var lastEventID: String { events.lastEventID }
 
         /// The stream's reconnection time, from the most recent valid `retry:` field, or `nil`
         /// when the stream has set none.
         ///
         /// It updates as soon as the chunk holding the field is read, so it can run ahead of the
         /// events returned so far. It stays readable after the stream ends or throws.
-        public var reconnectionTime: Duration? { parser.reconnectionTime }
+        public var reconnectionTime: Duration? { events.reconnectionTime }
 
-        fileprivate init(base: Base.AsyncIterator) {
-            self.base = base
+        fileprivate init(events: BoundedAsyncEventSequence<Base>.AsyncIterator) {
+            self.events = events
         }
 
         /// The next event, reading only as many chunks as it takes to complete it.
@@ -63,22 +61,18 @@ public struct AsyncEventSequence<Base: AsyncSequence>: AsyncSequence where Base.
         /// - Throws: The base's error, after which every call returns `nil`.
         /// - Complexity: O(*n*) in the bytes of the chunks read.
         public mutating func next(isolation actor: isolated (any Actor)? = #isolation) async throws(Failure) -> Event? {
-            while true {
-                if let event = pending.next() {
-                    return event
-                }
-                let chunk: Base.Element?
-                do {
-                    chunk = try await base?.next(isolation: actor)
-                } catch {
-                    end()
+            do throws(BoundedAsyncEventSequence<Base>.Failure) {
+                return try await events.next(isolation: actor)
+            } catch {
+                switch error {
+                case .base(let error):
                     throw error
+                case .lineTooLong:
+                    // Unreachable: `events` reads with no maximum line length, so its parser never
+                    // throws LineTooLong. A trap beats a thrown error, which Base.Failure has no
+                    // value for.
+                    preconditionFailure("A stream with no maximum line length found a line too long")
                 }
-                guard let chunk else {
-                    end()
-                    return nil
-                }
-                pending = parser.parse(chunk).makeIterator()
             }
         }
 
@@ -88,12 +82,6 @@ public struct AsyncEventSequence<Base: AsyncSequence>: AsyncSequence where Base.
         /// - Throws: The base's error, after which every call returns `nil`.
         public mutating func next() async throws(Failure) -> Event? {
             try await next(isolation: nil)
-        }
-
-        /// Ends the stream: no further chunk is read, and the event in progress is discarded.
-        private mutating func end() {
-            base = nil
-            parser.finish()
         }
     }
 }

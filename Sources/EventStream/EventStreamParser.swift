@@ -12,8 +12,8 @@
 ///
 /// ```swift
 /// var parser = EventStreamParser()
-/// parser.parse(Array("data: hel".utf8))  // []
-/// parser.parse(Array("lo\n\n".utf8))     // [Event(data: "hello")]
+/// try parser.parse(Array("data: hel".utf8))  // []
+/// try parser.parse(Array("lo\n\n".utf8))     // [Event(data: "hello")]
 /// parser.finish()
 /// ```
 public struct EventStreamParser: Hashable, Sendable {
@@ -23,6 +23,8 @@ public struct EventStreamParser: Hashable, Sendable {
     /// The reconnection time from the most recent valid `retry:` field, or `nil` when no stream has
     /// set one.
     public private(set) var reconnectionTime: Duration?
+    /// The most bytes a line may hold, not counting its terminator, or `nil` for no limit.
+    public let maximumLineLength: Int?
 
     /// The bytes of the line not yet ended, or, at the start of a stream, the part of a byte order
     /// mark seen so far.
@@ -34,13 +36,19 @@ public struct EventStreamParser: Hashable, Sendable {
     /// Whether the stream's first bytes may still be a byte order mark.
     private var isAtStreamStart = true
 
-    /// A parser with a last event ID to start from and no reconnection time.
+    /// A parser with a last event ID to start from, no reconnection time and, optionally, a limit
+    /// on the length of a line.
     ///
-    /// - Parameter lastEventID: The last event ID before the first stream, such as one an earlier
-    ///   connection saved, which events without an `id:` field carry until a stream sets another.
-    ///   Empty by default, for none.
-    public init(lastEventID: String = "") {
+    /// - Parameters:
+    ///   - lastEventID: The last event ID before the first stream, such as one an earlier
+    ///     connection saved, which events without an `id:` field carry until a stream sets another.
+    ///     Empty by default, for none.
+    ///   - maximumLineLength: The most bytes a line may hold, not counting its terminator, or `nil`
+    ///     (the default) for no limit. Set one when the server isn't trusted: without it, a stream
+    ///     that never ends a line is held in memory without bound.
+    public init(lastEventID: String = "", maximumLineLength: Int? = nil) {
         self.lastEventID = lastEventID
+        self.maximumLineLength = maximumLineLength
         block = Block(lastEventID: lastEventID)
     }
 
@@ -54,14 +62,33 @@ public struct EventStreamParser: Hashable, Sendable {
     ///
     /// - Parameter chunk: The next bytes of the stream, as UTF-8. It may be empty.
     /// - Returns: The events dispatched by this chunk's blank lines, in order.
+    /// - Throws: ``LineTooLong`` as soon as a line, ended or not, holds more bytes than
+    ///   ``maximumLineLength``. A stream's first bytes count only once a byte shows they aren't a
+    ///   byte order mark. The stream is then finished, as ``finish()`` does, and the events this
+    ///   chunk dispatched before that line are discarded with it.
     /// - Complexity: O(*n*), where *n* is the number of bytes in the chunk and the line it
     ///   continues.
-    public mutating func parse(_ chunk: some Collection<UInt8>) -> [Event] {
+    public mutating func parse(_ chunk: some Collection<UInt8>) throws(LineTooLong) -> [Event] {
+        var events: [Event] = []
+        try parse(chunk, into: &events)
+        return events
+    }
+
+    /// Reads the next chunk of the stream, appending the events it completes to `events`, in order.
+    ///
+    /// The events dispatched before a line that is too long stay in `events` when it throws, so a
+    /// sequence can deliver them before it ends.
+    ///
+    /// - Parameters:
+    ///   - chunk: The next bytes of the stream, as UTF-8. It may be empty.
+    ///   - events: Where the events dispatched by this chunk's blank lines are appended.
+    /// - Throws: ``LineTooLong``, as ``parse(_:)`` does.
+    /// - Complexity: O(*n*), as ``parse(_:)``.
+    package mutating func parse(_ chunk: some Collection<UInt8>, into events: inout [Event]) throws(LineTooLong) {
         var rest = chunk[...]
         if isAtStreamStart {
             consumeByteOrderMark(from: &rest)
         }
-        var events: [Event] = []
         while true {
             if skipsLineFeed, let first = rest.first {
                 skipsLineFeed = false
@@ -72,9 +99,11 @@ public struct EventStreamParser: Hashable, Sendable {
             // earlier chunk is copied into `line` first.
             let event: Event?
             if line.isEmpty {
+                try checkLength(rest.distance(from: rest.startIndex, to: end))
                 event = interpret(rest[..<end])
             } else {
                 line.append(contentsOf: rest[..<end])
+                try checkLength(line.count)
                 event = interpret(line)
                 line.removeAll(keepingCapacity: true)
             }
@@ -83,7 +112,18 @@ public struct EventStreamParser: Hashable, Sendable {
             rest = rest[rest.index(after: end)...]
         }
         line.append(contentsOf: rest)
-        return events
+        // At the stream's start, `line` may hold only the part of a byte order mark seen so far,
+        // which isn't part of any line.
+        if !isAtStreamStart {
+            try checkLength(line.count)
+        }
+    }
+
+    /// Throws, finishing the stream, when a line of `length` bytes is longer than the limit.
+    private mutating func checkLength(_ length: Int) throws(LineTooLong) {
+        guard let maximumLineLength, length > maximumLineLength else { return }
+        finish()
+        throw LineTooLong()
     }
 
     /// Ends the stream: discards the line not yet ended and the event not yet dispatched, so the

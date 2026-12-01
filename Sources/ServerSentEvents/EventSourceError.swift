@@ -48,6 +48,11 @@ public enum EventSourceError: Error, Hashable {
     /// The decoder of a ``DecodedEventSourceSequence`` couldn't decode an event's data into the
     /// type asked for. The sequence ends; the stream isn't retried.
     case undecodableData
+    /// A line of the stream held more bytes than the limit set with
+    /// ``EventSourceSequence/limitingLineLength(to:)``. The events before it are delivered, then
+    /// the sequence ends; the stream isn't retried, since the same server would likely send the
+    /// same line again.
+    case lineTooLong
 }
 
 #endif

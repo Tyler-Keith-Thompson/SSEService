@@ -141,6 +141,34 @@ public struct EventSourceSequence: AsyncSequence, Sendable {
         }
     }
 
+    /// The same events, ending with ``EventSourceError/lineTooLong`` once a line of the stream holds
+    /// more than `maximum` bytes.
+    ///
+    /// ```swift
+    /// let events = eventSource.get(url).limitingLineLength(to: 64 * 1024)
+    /// ```
+    ///
+    /// The standard sets no limit on a line's length, so without one a server that never ends a
+    /// line makes the event source hold it in memory without bound. Set one when the server isn't
+    /// trusted. A line is counted in bytes, without its terminator, as soon as they arrive, so one
+    /// that never ends is caught too. The events before it are delivered, then the sequence ends
+    /// without reconnecting. A later call replaces the limit.
+    ///
+    /// A sequence made from events of your own, or from a shortcut whose URL can't be sent, doesn't
+    /// connect, so it comes back unchanged.
+    ///
+    /// - Parameter maximum: The most bytes a line may hold.
+    /// - Returns: The sequence, with `maximum` as its limit.
+    /// - Complexity: O(1).
+    public func limitingLineLength(to maximum: Int) -> EventSourceSequence {
+        switch source {
+        case .connection(let connection):
+            EventSourceSequence(connection: connection.limitingLineLength(to: maximum))
+        case .events, .failed:
+            self
+        }
+    }
+
     /// The values the events' data holds, decoded as JSON.
     ///
     /// ```swift
