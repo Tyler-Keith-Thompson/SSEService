@@ -1,11 +1,11 @@
-// EventStreamParser against a model written straight from the spec's prose over decoded text
-// rather than bytes: the stream is decoded first, split into lines on Unicode scalars, and each
-// line interpreted with String operations. Streams are built from fragments that hit every rule
-// (each field, comments, colons, leading spaces, every line ending, NUL, BOMs, invalid UTF-8),
-// and several streams go through the same parser, so the state it keeps between them is checked
-// after each one. Each stream reaches the parser in chunks of fuzz-chosen sizes, then finish(); after
-// each chunk the parser must have dispatched exactly the events the model finds in the bytes so
-// far, so no event waits for bytes after its blank line.
+// EventStreamParser against a model written straight from the spec's prose over decoded text rather
+// than bytes: the stream is decoded first, split into lines on Unicode scalars, and each line
+// interpreted with String operations. Streams are built from fragments that hit every rule (each
+// field, comments, colons, leading spaces, every line ending, NUL, BOMs, invalid UTF-8), and
+// several streams go through the same parser, started from a fuzz-chosen last event ID, so the
+// state it keeps between them is checked after each one. Each stream reaches the parser in chunks
+// of fuzz-chosen sizes, then finish(); after each chunk the parser must have dispatched exactly the
+// events the model finds in the bytes so far, so no event waits for bytes after its blank line.
 
 import EventStream
 import FuzzSupport
@@ -95,8 +95,10 @@ extension FuzzEventStream {
     ].map { Array($0.utf8) } + [[0xEF, 0xBB, 0xBF], [0xFF], [0xE2, 0x82], [0xC3]]
 
     static func fuzzParser(_ input: inout FuzzInput) {
-        var parser = EventStreamParser()
-        var model = ParserModel()
+        // A last event ID to start from, as a resumed connection would have saved, often empty.
+        let lastEventID = string(&input)
+        var parser = EventStreamParser(lastEventID: lastEventID)
+        var model = ParserModel(lastEventID: lastEventID)
         while !input.isEmpty {
             let stream = (0 ..< input.int(in: 0 ... 24)).flatMap { _ in fragments[input.int(below: fragments.count)] }
             // The stream goes to the parser in chunks of fuzz-chosen sizes, empty ones included;

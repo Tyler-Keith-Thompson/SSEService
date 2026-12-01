@@ -112,4 +112,37 @@ struct BoundedAsyncEventSequenceTests {
         #expect(sut.lastEventID == unbounded.lastEventID)
         #expect(sut.reconnectionTime == unbounded.reconnectionTime)
     }
+
+    @Test("A bounded sequence started from a last event ID reports it before reading, and an event without id: carries it")
+    func startsFromLastEventID() async throws {
+        let (base, continuation) = AsyncStream<[UInt8]>.makeStream()
+        let chunk = Array("data: a\n\n".utf8)
+        let expectedLastEventID = "X"
+        let expected = Event(data: "a", id: "X")
+        let sut = base.events(lastEventID: "X", maximumLineLength: 64)
+        var iterator = sut.makeAsyncIterator()
+        let lastEventIDBeforeReading = iterator.lastEventID
+        continuation.yield(chunk)
+
+        let actual = try await iterator.next()
+
+        #expect(lastEventIDBeforeReading == expectedLastEventID)
+        #expect(actual == expected)
+        continuation.finish()
+    }
+
+    @Test("A bounded sequence started from a last event ID still removes a leading byte order mark")
+    func startsFromLastEventIDRemovesByteOrderMark() async throws {
+        let (base, continuation) = AsyncStream<[UInt8]>.makeStream()
+        let chunk: [UInt8] = [0xEF, 0xBB, 0xBF] + Array("data: a\n\n".utf8)
+        let expected = Event(data: "a", id: "X")
+        let sut = base.events(lastEventID: "X", maximumLineLength: 7)
+        var iterator = sut.makeAsyncIterator()
+        continuation.yield(chunk)
+
+        let actual = try await iterator.next()
+
+        #expect(actual == expected)
+        continuation.finish()
+    }
 }

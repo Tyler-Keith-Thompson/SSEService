@@ -26,16 +26,19 @@ public struct BoundedAsyncEventSequence<Base: AsyncSequence>: AsyncSequence wher
     }
 
     private let base: Base
+    /// The last event ID the stream starts from.
+    private let lastEventID: String
     /// The most bytes a line may hold, or `nil` for no limit, as ``AsyncEventSequence`` reads.
     private let maximumLineLength: Int?
 
-    init(_ base: Base, maximumLineLength: Int?) {
+    init(_ base: Base, lastEventID: String, maximumLineLength: Int?) {
         self.base = base
+        self.lastEventID = lastEventID
         self.maximumLineLength = maximumLineLength
     }
 
     public func makeAsyncIterator() -> AsyncIterator {
-        AsyncIterator(base: base.makeAsyncIterator(), maximumLineLength: maximumLineLength)
+        AsyncIterator(base: base.makeAsyncIterator(), lastEventID: lastEventID, maximumLineLength: maximumLineLength)
     }
 
     /// The iterator of a ``BoundedAsyncEventSequence``.
@@ -58,7 +61,9 @@ public struct BoundedAsyncEventSequence<Base: AsyncSequence>: AsyncSequence wher
         private var pending = [Event]().makeIterator()
 
         /// The stream's last event ID: the value of the most recent `id:` field before a blank
-        /// line, or empty when the stream has set none. A reconnect sends it in `Last-Event-ID`.
+        /// line, or, when the stream has set none, the one the sequence started from (empty
+        /// unless `events(lastEventID:maximumLineLength:)` set it). A reconnect sends it in
+        /// `Last-Event-ID`.
         ///
         /// It updates as soon as the chunk holding the blank line is read, so it can run ahead of
         /// the events returned so far, and it is set by blocks with no `data:` that never become
@@ -72,9 +77,9 @@ public struct BoundedAsyncEventSequence<Base: AsyncSequence>: AsyncSequence wher
         /// events returned so far. It stays readable after the stream ends or throws.
         public var reconnectionTime: Duration? { parser.reconnectionTime }
 
-        fileprivate init(base: Base.AsyncIterator, maximumLineLength: Int?) {
+        fileprivate init(base: Base.AsyncIterator, lastEventID: String, maximumLineLength: Int?) {
             state = .reading(base)
-            parser = EventStreamParser(maximumLineLength: maximumLineLength)
+            parser = EventStreamParser(lastEventID: lastEventID, maximumLineLength: maximumLineLength)
         }
 
         /// The next event, reading only as many chunks as it takes to complete it.
@@ -144,13 +149,17 @@ extension BoundedAsyncEventSequence.Failure: Equatable where Base.Failure: Equat
 extension BoundedAsyncEventSequence.Failure: Hashable where Base.Failure: Hashable {}
 
 extension AsyncSequence where Element: Collection<UInt8> {
-    /// The `text/event-stream` events of these chunks of bytes, ending with an error once a line
-    /// holds more than `maximumLineLength` bytes.
+    /// The `text/event-stream` events of these chunks of bytes, optionally starting from a last
+    /// event ID, ending with an error once a line holds more than `maximumLineLength` bytes.
     ///
-    /// - Parameter maximumLineLength: The most bytes a line may hold, not counting its terminator.
+    /// - Parameters:
+    ///   - lastEventID: The last event ID before the stream, such as one an earlier connection
+    ///     saved and sent in `Last-Event-ID`, which events without an `id:` field carry until the
+    ///     stream sets another. Empty by default, for none.
+    ///   - maximumLineLength: The most bytes a line may hold, not counting its terminator.
     /// - Returns: The events, each delivered as soon as the chunk that completes it arrives.
     /// - Complexity: O(1); iterating reads each byte once.
-    public func events(maximumLineLength: Int) -> BoundedAsyncEventSequence<Self> {
-        BoundedAsyncEventSequence(self, maximumLineLength: maximumLineLength)
+    public func events(lastEventID: String = "", maximumLineLength: Int) -> BoundedAsyncEventSequence<Self> {
+        BoundedAsyncEventSequence(self, lastEventID: lastEventID, maximumLineLength: maximumLineLength)
     }
 }

@@ -3,6 +3,7 @@
 // exactly the chunks a test yields, and the time limit fails a test that waits for more.
 
 import EventStream
+import PropertyBased
 import SSEServiceTestSupport
 import Testing
 
@@ -244,5 +245,88 @@ struct AsyncEventSequenceTests {
 
         #expect(actual is AsyncEventSequence<AsyncStream<[UInt8]>>)
         continuation.finish()
+    }
+
+    @Test("A sequence started from a last event ID reports it before reading, and an event without id: carries it")
+    func startsFromLastEventID() async {
+        let (base, continuation) = AsyncStream<[UInt8]>.makeStream()
+        let chunk = Array("data: a\n\n".utf8)
+        let expectedLastEventID = "X"
+        let expected = Event(data: "a", id: "X")
+        let sut = base.events(lastEventID: "X")
+        var iterator = sut.makeAsyncIterator()
+        let lastEventIDBeforeReading = iterator.lastEventID
+        continuation.yield(chunk)
+
+        let actual = await iterator.next()
+
+        #expect(lastEventIDBeforeReading == expectedLastEventID)
+        #expect(actual == expected)
+        continuation.finish()
+    }
+
+    @Test("A sequence started from a last event ID still removes a leading byte order mark")
+    func startsFromLastEventIDRemovesByteOrderMark() async {
+        let (base, continuation) = AsyncStream<[UInt8]>.makeStream()
+        let chunk: [UInt8] = [0xEF, 0xBB, 0xBF] + Array("data: a\n\n".utf8)
+        let expected = Event(data: "a", id: "X")
+        let sut = base.events(lastEventID: "X")
+        var iterator = sut.makeAsyncIterator()
+        continuation.yield(chunk)
+
+        let actual = await iterator.next()
+
+        #expect(actual == expected)
+        continuation.finish()
+    }
+
+    @Test("An id: field in a stream started from a last event ID replaces it")
+    func idFieldReplacesStartingLastEventID() async {
+        let (base, continuation) = AsyncStream<[UInt8]>.makeStream()
+        let chunk = Array("id: Y\ndata: a\n\n".utf8)
+        let expected = Event(data: "a", id: "Y")
+        let expectedLastEventID = "Y"
+        let sut = base.events(lastEventID: "X")
+        var iterator = sut.makeAsyncIterator()
+        continuation.yield(chunk)
+
+        let actual = await iterator.next()
+
+        #expect(actual == expected)
+        #expect(iterator.lastEventID == expectedLastEventID)
+        continuation.finish()
+    }
+
+    @Test("Each event carries the starting last event ID until an id: field replaces it", .tags(.randomized))
+    func startingLastEventIDCarriedUntilReplaced() async {
+        let identifier = Gen.element(of: ["", "1", "X", "a b", "é"]).map { $0! }
+        let block = zip(Gen.element(of: ["a", "b", ""]).map { $0! }, identifier.optional)
+        await propertyCheck(count: 200, input: identifier, block.array(of: 0 ... 6)) { start, blocks in
+            // The naive reference: a running ID, starting at `start`, that each id: field replaces.
+            var running = start
+            var expected: [Event] = []
+            var stream = ""
+            for (data, id) in blocks {
+                if let id {
+                    stream += "id: \(id)\n"
+                    running = id
+                }
+                stream += "data: \(data)\n\n"
+                expected.append(Event(data: data, id: running.isEmpty ? nil : running))
+            }
+            let chunk = Array(stream.utf8)
+            let base = AsyncStream<[UInt8]> { continuation in
+                continuation.yield(chunk)
+                continuation.finish()
+            }
+            let sut = base.events(lastEventID: start)
+
+            var actual: [Event] = []
+            for await event in sut {
+                actual.append(event)
+            }
+
+            #expect(actual == expected)
+        }
     }
 }

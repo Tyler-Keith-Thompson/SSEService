@@ -17,13 +17,16 @@ public struct AsyncEventSequence<Base: AsyncSequence>: AsyncSequence where Base.
     public typealias Failure = Base.Failure
 
     private let base: Base
+    /// The last event ID the stream starts from.
+    private let lastEventID: String
 
-    fileprivate init(_ base: Base) {
+    fileprivate init(_ base: Base, lastEventID: String) {
         self.base = base
+        self.lastEventID = lastEventID
     }
 
     public func makeAsyncIterator() -> AsyncIterator {
-        AsyncIterator(events: BoundedAsyncEventSequence(base, maximumLineLength: nil).makeAsyncIterator())
+        AsyncIterator(events: BoundedAsyncEventSequence(base, lastEventID: lastEventID, maximumLineLength: nil).makeAsyncIterator())
     }
 
     /// The iterator of an ``AsyncEventSequence``.
@@ -36,7 +39,8 @@ public struct AsyncEventSequence<Base: AsyncSequence>: AsyncSequence where Base.
         private var events: BoundedAsyncEventSequence<Base>.AsyncIterator
 
         /// The stream's last event ID: the value of the most recent `id:` field before a blank
-        /// line, or empty when the stream has set none. A reconnect sends it in `Last-Event-ID`.
+        /// line, or, when the stream has set none, the one the sequence started from (empty
+        /// unless `events(lastEventID:)` set it). A reconnect sends it in `Last-Event-ID`.
         ///
         /// It updates as soon as the chunk holding the blank line is read, so it can run ahead of
         /// the events returned so far, and it is set by blocks with no `data:` that never become
@@ -94,6 +98,20 @@ extension AsyncSequence where Element: Collection<UInt8> {
     ///
     /// - Complexity: O(1); iterating reads each byte once.
     public var events: AsyncEventSequence<Self> {
-        AsyncEventSequence(self)
+        AsyncEventSequence(self, lastEventID: "")
+    }
+
+    /// The `text/event-stream` events of these chunks of bytes, starting from a last event ID, each
+    /// delivered as soon as the chunk that completes it arrives.
+    ///
+    /// Use it to resume a stream: events without an `id:` field carry `lastEventID` until the
+    /// stream sets another, as they would had the earlier connection's stream gone on.
+    ///
+    /// - Parameter lastEventID: The last event ID before the stream, such as one an earlier
+    ///   connection saved and sent in `Last-Event-ID`.
+    /// - Returns: The events, each delivered as soon as the chunk that completes it arrives.
+    /// - Complexity: O(1); iterating reads each byte once.
+    public func events(lastEventID: String) -> AsyncEventSequence<Self> {
+        AsyncEventSequence(self, lastEventID: lastEventID)
     }
 }

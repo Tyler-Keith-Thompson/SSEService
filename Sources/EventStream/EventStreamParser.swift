@@ -65,7 +65,8 @@ public struct EventStreamParser: Hashable, Sendable {
     /// - Throws: ``LineTooLong`` as soon as a line, ended or not, holds more bytes than
     ///   ``maximumLineLength``. A stream's first bytes count only once a byte shows they aren't a
     ///   byte order mark. The stream is then finished, as ``finish()`` does, and the events this
-    ///   chunk dispatched before that line are discarded with it.
+    ///   chunk dispatched before that line are discarded with it; ``parse(_:into:)`` keeps
+    ///   them.
     /// - Complexity: O(*n*), where *n* is the number of bytes in the chunk and the line it
     ///   continues.
     public mutating func parse(_ chunk: some Collection<UInt8>) throws(LineTooLong) -> [Event] {
@@ -76,15 +77,15 @@ public struct EventStreamParser: Hashable, Sendable {
 
     /// Reads the next chunk of the stream, appending the events it completes to `events`, in order.
     ///
-    /// The events dispatched before a line that is too long stay in `events` when it throws, so a
-    /// sequence can deliver them before it ends.
+    /// The events dispatched before a line that is too long stay in `events` when it throws, so
+    /// they can still be delivered before the stream ends.
     ///
     /// - Parameters:
     ///   - chunk: The next bytes of the stream, as UTF-8. It may be empty.
     ///   - events: Where the events dispatched by this chunk's blank lines are appended.
     /// - Throws: ``LineTooLong``, as ``parse(_:)`` does.
     /// - Complexity: O(*n*), as ``parse(_:)``.
-    package mutating func parse(_ chunk: some Collection<UInt8>, into events: inout [Event]) throws(LineTooLong) {
+    public mutating func parse(_ chunk: some Collection<UInt8>, into events: inout [Event]) throws(LineTooLong) {
         var rest = chunk[...]
         if isAtStreamStart {
             consumeByteOrderMark(from: &rest)
