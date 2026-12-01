@@ -94,7 +94,7 @@ struct EventSourceSequenceTests {
     @Test("A base's EventSourceError is thrown with its type, after the events before it")
     func baseErrorSurfaces() async {
         // A base whose Failure is EventSourceError, which AsyncThrowingStream's `any Error` can't
-        // show: one event, then unexpectedStatus.
+        // show: one event, then serverError.
         struct Events: AsyncSequence, Sendable {
             let event: Event
 
@@ -104,7 +104,7 @@ struct EventSourceSequenceTests {
                 var event: Event?
 
                 mutating func next(isolation actor: isolated (any Actor)?) async throws(EventSourceError) -> Event? {
-                    guard let event else { throw .unexpectedStatus(.badGateway) }
+                    guard let event else { throw .serverError(.badGateway) }
                     self.event = nil
                     return event
                 }
@@ -115,7 +115,7 @@ struct EventSourceSequenceTests {
             }
         }
         let expected = [Event(data: "a")]
-        let expectedError = EventSourceError.unexpectedStatus(.badGateway)
+        let expectedError = EventSourceError.serverError(.badGateway)
         let sut = EventSourceSequence(Events(event: expected[0]))
 
         var actual: [Event] = []

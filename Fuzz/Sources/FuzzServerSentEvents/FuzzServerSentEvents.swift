@@ -28,7 +28,10 @@ enum FuzzServerSentEvents {
         #"{"n":9223372036854775807}"#, #"{"n":9223372036854775808}"#, #"{"n":0,"x":"éé👋🏽"}"#,
     ]
 
-    static let failures: [EventSourceError] = [.connectionFailed, .timedOut, .requestModificationFailed]
+    static let failures: [EventSourceError] = [
+        .connectionFailed, .timedOut, .requestModificationFailed, .unexpectedStatus(.noContent),
+        .clientError(.unauthorized), .serverError(.serviceUnavailable),
+    ]
 
     static func fuzz(_ input: inout FuzzInput) {
         let snakeCase = input.int(below: 2) == 1

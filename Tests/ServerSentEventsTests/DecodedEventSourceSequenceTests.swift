@@ -194,7 +194,7 @@ struct DecodedEventSourceSequenceTests {
     @Test("An EventSourceError from the events passes through unchanged, after the values before it, and the sequence then ends")
     func upstreamErrorPassesThrough() async throws {
         // A base whose Failure is EventSourceError, which AsyncThrowingStream's `any Error` can't
-        // show: one event, then unexpectedStatus on every later call.
+        // show: one event, then serverError on every later call.
         struct Events: AsyncSequence, Sendable {
             let event: Event
 
@@ -204,7 +204,7 @@ struct DecodedEventSourceSequenceTests {
                 var event: Event?
 
                 mutating func next(isolation actor: isolated (any Actor)?) async throws(EventSourceError) -> Event? {
-                    guard let event else { throw .unexpectedStatus(.badGateway) }
+                    guard let event else { throw .serverError(.badGateway) }
                     self.event = nil
                     return event
                 }
@@ -215,7 +215,7 @@ struct DecodedEventSourceSequenceTests {
             }
         }
         let expectedValues = [7]
-        let expectedError = EventSourceError.unexpectedStatus(.badGateway)
+        let expectedError = EventSourceError.serverError(.badGateway)
         let expectedAfter: Int? = nil
         let sut = EventSourceSequence(Events(event: Event(data: "7"))).decoded(as: Int.self)
         var iterator = sut.makeAsyncIterator()

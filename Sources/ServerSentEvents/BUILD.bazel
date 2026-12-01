@@ -20,6 +20,7 @@ swift_library(
         "@swiftpkg_swiftprng//:Sampling",
         "@swiftpkg_swift_log//:Logging",
         "@swiftpkg_afluent//:Afluent",
+        "@swiftpkg_httperrors//:HTTPErrors",
     ],
     visibility = ["//visibility:public"],
 )

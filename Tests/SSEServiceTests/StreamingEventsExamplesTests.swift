@@ -17,7 +17,7 @@ import Testing
 
 @Suite("Streaming events examples", .timeLimit(.minutes(1)))
 struct StreamingEventsExamplesTests {
-    @Test("Reconnect: the status example refreshes its token after a 401 and waits 30 seconds after a 503")
+    @Test("Reconnect: the status example refreshes its token after a 401 and waits as a 503's Retry-After asks")
     func switchesOnStatus() async throws {
         struct Tokens {
             func current() async throws -> String { "expired" }
@@ -27,7 +27,7 @@ struct StreamingEventsExamplesTests {
         let tokens = Tokens()
         let clock = TestClock()
         let unauthorized = HTTPResponse(status: .unauthorized, headerFields: [.contentType: "text/event-stream"])
-        let unavailable = HTTPResponse(status: .serviceUnavailable, headerFields: [.contentType: "text/event-stream"])
+        let unavailable = HTTPResponse(status: .serviceUnavailable, headerFields: [.retryAfter: "45"])
         let ok = HTTPResponse(status: .ok, headerFields: [.contentType: "text/event-stream"])
         let (empty, emptyContinuation) = AsyncStream<[UInt8]>.makeStream()
         emptyContinuation.finish()
@@ -59,10 +59,15 @@ struct StreamingEventsExamplesTests {
                             print(event.data)
                         }
                         break
-                    } catch .unexpectedStatus(.unauthorized) {
+                    } catch .clientError(.unauthorized) {
                         token = try await tokens.refreshed()
-                    } catch .unexpectedStatus(.serviceUnavailable) {
-                        try await clock.sleep(for: .seconds(30))
+                    } catch .serverError(let error) where error == .serviceUnavailable {
+                        let receivedAt = Date()
+                        guard case .serviceUnavailable(let retryAfter?) = error.details(receivedAt: receivedAt) else {
+                            print("The stream ended: \(error)")
+                            break
+                        }
+                        try await clock.sleep(for: retryAfter.delay(after: receivedAt))
                     } catch {
                         print("The stream ended: \(error)")
                         break
@@ -72,7 +77,7 @@ struct StreamingEventsExamplesTests {
 
             await waitUntilSleeping()
             verify(mock).send(.any, body: .any).called(.exactly(2))
-            await clock.advance(by: .seconds(30))
+            await clock.advance(by: .seconds(45))
             // The third stream's body ends, so its event source waits to reconnect.
             await waitUntilSleeping()
             task.cancel()

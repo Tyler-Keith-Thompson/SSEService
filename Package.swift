@@ -67,6 +67,7 @@ let dependencies: [Package.Dependency] = [
     .package(url: "https://github.com/pointfreeco/swift-clocks", from: "1.1.1"),
     .package(url: "https://github.com/apple/swift-log.git", from: "1.17.2"),
     .package(url: "https://github.com/Tyler-Keith-Thompson/Afluent", from: "1.1.55"),
+    .package(url: "https://github.com/Tyler-Keith-Thompson/HTTPErrors", .upToNextMinor(from: "0.0.11")),
 ]
 
 let targets: [Target] = [
@@ -75,7 +76,7 @@ let targets: [Target] = [
     // Networking
     .target(name: "Connection", dependencies: [.product(name: "HTTPTypes", package: "swift-http-types"), .product(name: "DependencyInjection", package: "dependencyinjection", condition: .when(platforms: nonWASIOrWindowsPlatforms)), .product(name: "Mockable", package: "mockable"), .product(name: "AsyncHTTPClient", package: "async-http-client", condition: .when(platforms: nonWASIOrWindowsPlatforms)), .product(name: "NIOCore", package: "swift-nio", condition: .when(platforms: nonWASIOrWindowsPlatforms)), .product(name: "NIOHTTP1", package: "swift-nio", condition: .when(platforms: nonWASIOrWindowsPlatforms)), .product(name: "Logging", package: "swift-log")], exclude: bazelFiles, swiftSettings: [.define("MOCKING", .when(configuration: .debug))]),
     // Server-Sent Events
-    .target(name: "ServerSentEvents", dependencies: ["EventStream", "Connection", .product(name: "HTTPTypes", package: "swift-http-types"), .product(name: "DependencyInjection", package: "dependencyinjection", condition: .when(platforms: nonWASIOrWindowsPlatforms)), .product(name: "Mockable", package: "mockable"), .product(name: "Clocks", package: "swift-clocks"), .product(name: "Sampling", package: "swiftprng"), .product(name: "Logging", package: "swift-log"), .product(name: "Afluent", package: "afluent")], exclude: bazelFiles, swiftSettings: [.define("MOCKING", .when(configuration: .debug))]),
+    .target(name: "ServerSentEvents", dependencies: ["EventStream", "Connection", .product(name: "HTTPTypes", package: "swift-http-types"), .product(name: "DependencyInjection", package: "dependencyinjection", condition: .when(platforms: nonWASIOrWindowsPlatforms)), .product(name: "Mockable", package: "mockable"), .product(name: "Clocks", package: "swift-clocks"), .product(name: "Sampling", package: "swiftprng"), .product(name: "Logging", package: "swift-log"), .product(name: "Afluent", package: "afluent"), .product(name: "HTTPErrors", package: "httperrors", condition: .when(platforms: nonWASIPlatforms))], exclude: bazelFiles, swiftSettings: [.define("MOCKING", .when(configuration: .debug))]),
 
     // Umbrella: `import SSEService` imports every module.
     .target(name: "SSEService", dependencies: ["EventStream", "Connection", "ServerSentEvents"].filter { !nonWindowsTargets.contains($0) }.map { Target.Dependency.target(name: $0) }, exclude: bazelFiles),

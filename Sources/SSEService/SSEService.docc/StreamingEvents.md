@@ -72,12 +72,15 @@ let once = eventSource.post(url, body: prompt).reconnecting(with: .never)
 ```
 
 The sequence throws an ``/ServerSentEvents/EventSourceError``. These end it at once, without
-reconnecting: `unexpectedStatus` (not 200 OK), `unexpectedContentType`, `invalidRequest`,
-`tooManyRedirects` and `requestModificationFailed`. These reconnect, and are thrown only once the
-strategy stops: `connectionFailed`, `timedOut` and `invalidResponse`.
+reconnecting: `clientError` (a 4xx), `serverError` (a 5xx), `unexpectedStatus` (any other status
+but 200 OK), `unexpectedContentType`, `invalidRequest`, `tooManyRedirects` and
+`requestModificationFailed`. These reconnect, and are thrown only once the strategy stops:
+`connectionFailed`, `timedOut` and `invalidResponse`.
 
-`unexpectedStatus` carries the response's status, so you can decide what to do next. This loop
-refreshes its token after a 401, waits after a 503, and stops on anything else:
+`clientError` and `serverError` carry HTTPErrors' `HTTPClientError` and `HTTPServerError`. Their
+constants match by status, so you can decide what to do next, and `details(receivedAt:)` reads
+the header fields the status defines, such as a 503's `Retry-After`. This loop refreshes its token
+after a 401, waits as a 503's `Retry-After` asks, and stops on anything else:
 
 ```swift
 var token = try await tokens.current()
@@ -87,10 +90,15 @@ while true {
             print(event.data)
         }
         break
-    } catch .unexpectedStatus(.unauthorized) {
+    } catch .clientError(.unauthorized) {
         token = try await tokens.refreshed()
-    } catch .unexpectedStatus(.serviceUnavailable) {
-        try await clock.sleep(for: .seconds(30))
+    } catch .serverError(let error) where error == .serviceUnavailable {
+        let receivedAt = Date()
+        guard case .serviceUnavailable(let retryAfter?) = error.details(receivedAt: receivedAt) else {
+            print("The stream ended: \(error)")
+            break
+        }
+        try await clock.sleep(for: retryAfter.delay(after: receivedAt))
     } catch {
         print("The stream ended: \(error)")
         break

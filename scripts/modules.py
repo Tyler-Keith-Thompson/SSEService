@@ -62,6 +62,9 @@ PACKAGES = [
     # TopLevelDecoder, the extension point EventSourceSequence.decoded(as:decoder:) decodes each
     # event's data through (charter D9), which JSONDecoder already conforms to there.
     ("afluent", "https://github.com/Tyler-Keith-Thompson/Afluent", "1.1.55"),
+    # HTTPClientError and HTTPServerError, which EventSourceError carries for a 4xx or 5xx response,
+    # with the status's spec-defined header fields (Retry-After, WWW-Authenticate) parsed.
+    ("httperrors", "https://github.com/Tyler-Keith-Thompson/HTTPErrors", "minor:0.0.11"),
 ]
 
 # Packages that only Apple platforms build (Objective-C, or wrappers of Apple frameworks), by
@@ -80,7 +83,9 @@ APPLE_ONLY_PACKAGES = []
 # AsyncHTTPClient reaches swift-nio-ssl, whose CNIOBoringSSL needs netdb.h; NIOPosix needs sockets;
 # DependencyInjection calls pthread_self. So Connection, ServerSentEvents and their tests sit under
 # `#if !os(WASI)`, and on WASI the umbrella imports them empty: EventStream is what WASI builds.
-NON_WASI_PACKAGES = ["async-http-client", "swift-nio", "dependencyinjection"]
+# HTTPErrors may build there, but only ServerSentEvents uses it, all under `#if !os(WASI)`, so
+# linking it would build it and swift-parsing for nothing.
+NON_WASI_PACKAGES = ["async-http-client", "swift-nio", "dependencyinjection", "httperrors"]
 
 # What the Windows job (.github/workflows/Windows.yml) leaves out. SwiftPM builds and tests the
 # package there; Bazel never builds for Windows, so neither table changes a BUILD.bazel.
@@ -175,7 +180,7 @@ MODULES = [
     # Networking
     ("Connection", "Networking", "The HTTP transport seam: a request in, the response head and its body's chunks out.", ["swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "async-http-client/AsyncHTTPClient", "swift-nio/NIOCore", "swift-nio/NIOHTTP1", "swift-log/Logging"]),
     # Server-Sent Events, over the network
-    ("ServerSentEvents", "Server-Sent Events", "EventSource, the client that sends a request and delivers its text/event-stream response as events.", ["EventStream", "Connection", "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "swift-clocks/Clocks", "swiftprng/Sampling", "swift-log/Logging", "afluent/Afluent"]),
+    ("ServerSentEvents", "Server-Sent Events", "EventSource, the client that sends a request and delivers its text/event-stream response as events.", ["EventStream", "Connection", "swift-http-types/HTTPTypes", "dependencyinjection/DependencyInjection", "mockable/Mockable", "swift-clocks/Clocks", "swiftprng/Sampling", "swift-log/Logging", "afluent/Afluent", "httperrors/HTTPErrors"]),
 ]
 
 # Modules only iOS builds: SwiftUI views and what they draw with. Bazel builds them for the

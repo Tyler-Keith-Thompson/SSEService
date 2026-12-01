@@ -2,25 +2,50 @@
 // don't build there.
 #if !os(WASI)
 
+// Re-exported because the event source throws HTTPErrors' errors for a 4xx or 5xx, which callers
+// match by their constants (`catch .clientError(.unauthorized)`) and read the details of
+// (`error.details(receivedAt:)`) with no import of their own.
+@_exported import HTTPErrors
 import HTTPTypes
 
 // Flat cases that mirror TransportError's, rather than a `transport(TransportError)` case, because
-// errors here are payload-free (AGENTS.md, Errors) but for unexpectedStatus's status, and a single
+// errors here are payload-free (AGENTS.md, Errors) but for the response's status, and a single
 // `catch` stays exhaustive over one enum. Throwing TransportError and this type side by side isn't
 // possible under typed throws. The transport's `cancelled` has no mirror: the iterating task's cancellation ends the sequence
 // instead (see EventSourceSequence), and a `cancelled` in a task that isn't is a dropped
 // connection, `connectionFailed`.
+//
+// A status splits three ways: HTTPErrors' own errors for a 4xx and a 5xx, so callers match their
+// constants and read Retry-After or WWW-Authenticate through `details(receivedAt:)`, and the bare
+// status for the rest, which HTTPErrors can't hold. One `unexpectedStatus(any HTTPError)` case was
+// rejected: it can't hold a 204 or a 3xx, and `any HTTPError` isn't Hashable. Carrying the whole
+// response and request was rejected too: header fields (Set-Cookie, Authorization), a query
+// (`?access_token=`, the usual way to authenticate an event source) and the body may hold secrets.
+// So the errors keep only the fields `details` reads, and the request's method, scheme, host, port
+// and path, the parts the logs show (Connection's `withoutCredentials`); HTTPErrors' initializers need a request, a URL and data.
 /// Why an ``EventSourceSequence`` ended.
 public enum EventSourceError: Error, Hashable {
-    /// The response's status isn't 200 OK. The stream isn't retried.
+    /// The response's status is a client error, 400 through 499. The stream isn't retried.
     ///
-    /// The one case with a payload, an exception to the rule that errors carry none: the status is
-    /// the one fact a caller needs to choose between refreshing credentials (`401 Unauthorized`),
-    /// backing off (`503 Service Unavailable`) and giving up (`404 Not Found`). Only the status is
-    /// carried, never the response's header fields or body, which may hold secrets.
+    /// HTTPErrors' constants compare by status alone, so `catch .clientError(.unauthorized)`
+    /// matches any 401. The error's response holds the status and only the header fields
+    /// `details(receivedAt:)` reads: `WWW-Authenticate`, `Proxy-Authenticate`, `Retry-After`,
+    /// `Allow`, `Content-Range` and `Upgrade`. Its request and URL hold the method, scheme, host,
+    /// port and path sent, before any redirect the transport followed, without user information,
+    /// query or header fields. Its data is empty, as the body isn't read.
+    case clientError(HTTPClientError)
+    /// The response's status is a server error, 500 through 599. The stream isn't retried.
     ///
-    /// Statuses compare by their code alone, so `catch .unexpectedStatus(.unauthorized)` matches
-    /// any reason phrase.
+    /// HTTPErrors' constants compare by status alone, so `catch .serverError(.serviceUnavailable)`
+    /// matches any 503. The error holds the same parts as ``clientError(_:)``'s, so
+    /// `details(receivedAt:)` reads a 503's `Retry-After`. Its request and URL are the ones sent,
+    /// before any redirect the transport followed.
+    case serverError(HTTPServerError)
+    /// The response's status is neither 200 OK nor an error: a 1xx, another 2xx, a 3xx the
+    /// transport didn't follow, or a code outside 100 through 599. The stream isn't retried.
+    ///
+    /// Only the status is carried. Statuses compare by their code alone, so
+    /// `catch .unexpectedStatus(.noContent)` matches any reason phrase.
     case unexpectedStatus(HTTPResponse.Status)
     /// The response's `Content-Type` is missing, or its media type isn't `text/event-stream`. The
     /// stream isn't retried.

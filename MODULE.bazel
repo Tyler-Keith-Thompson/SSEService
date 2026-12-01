@@ -61,6 +61,7 @@ use_repo(
     "swiftpkg_afluent",
     "swiftpkg_async_http_client",
     "swiftpkg_dependencyinjection",
+    "swiftpkg_httperrors",
     "swiftpkg_mockable",
     "swiftpkg_swift_clocks",
     "swiftpkg_swift_http_types",

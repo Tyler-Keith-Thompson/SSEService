@@ -347,9 +347,12 @@ library with none of that can skip this section.
   error per invariant whose cases make a single `catch` exhaustive.
 - **Queries whose failure is the answer return a witness** (`findCycle() -> Cycle?`), not an
   error.
-- This project's one exception: `EventSourceError.unexpectedStatus` carries the response's
-  `HTTPResponse.Status` (never its header fields or body), since callers need it to choose
-  between refreshing credentials, backing off and giving up.
+- This project's one exception: `EventSourceError`'s status cases carry a payload, since callers
+  need the status to choose between refreshing credentials, backing off and giving up.
+  `clientError` and `serverError` carry HTTPErrors' error, built from the status and only the
+  header fields its `details(receivedAt:)` reads, with the request cut to its method, scheme,
+  host, port and path (never its header fields, query or user information, the response's other
+  fields, or the body). `unexpectedStatus` carries the `HTTPResponse.Status` alone.
 
 ### Shapes
 

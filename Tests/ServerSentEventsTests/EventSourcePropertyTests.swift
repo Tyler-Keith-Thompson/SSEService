@@ -1,6 +1,7 @@
 // Property tests against a naive reference: random events, written out as an event stream by a
 // serializer in the test and split into random chunks, come out of the production EventSource as
-// the same events. Each test is self-contained; see EventSourceTests.swift.
+// the same events, and a random status other than 200 throws the error its class names. Each test
+// is self-contained; see EventSourceTests.swift.
 
 // Not on WASI, which doesn't build ServerSentEvents.
 #if !os(WASI)
@@ -89,6 +90,57 @@ struct EventSourcePropertyTests {
                 }
 
                 #expect(actual == expected)
+            }
+        }
+    }
+
+    @Test(
+        "Any status but 200 throws clientError for 400 through 499, serverError for 500 through 599, and unexpectedStatus otherwise, holding that status",
+        .tags(.randomized)
+    )
+    func statusClassifiesError() async {
+        // 100 through 999 without 200: the draw skips over it.
+        let codes = Gen.int(in: 100 ... 998).map { $0 < 200 ? $0 : $0 + 1 }
+        await propertyCheck(count: 300, input: codes) { code in
+            let request = HTTPRequest(method: .get, scheme: "https", authority: "example.com", path: "/events")
+            let head = HTTPResponse(status: .init(code: code), headerFields: [.contentType: "text/event-stream"])
+            let expectedCase = switch code {
+            case 400 ... 499: "clientError"
+            case 500 ... 599: "serverError"
+            default: "unexpectedStatus"
+            }
+            let expectedCode = code
+            let (body, continuation) = AsyncStream<[UInt8]>.makeStream()
+            continuation.finish()
+            let mock = MockHTTPTransport()
+            given(mock).send(.any, body: .any).willReturn(StreamingResponse(head: head, body: .init(body)))
+
+            await withTestContainer {
+                Container.eventSourceTransport.register { mock }
+                Container.eventSourceClock.register { AnyClock(TestClock()) }
+                Container.eventSource.useProduction()
+                Container.eventSourceLogger.register { Logger(label: "test", factory: { _ in SwiftLogNoOpLogHandler() }) }
+                let sut = Container.eventSource()
+
+                var actualCase: String?
+                var actualCode: Int?
+                do throws(EventSourceError) {
+                    for try await _ in sut.events(for: request, body: nil) {}
+                } catch .clientError(let error) {
+                    actualCase = "clientError"
+                    actualCode = error.status.code
+                } catch .serverError(let error) {
+                    actualCase = "serverError"
+                    actualCode = error.status.code
+                } catch .unexpectedStatus(let status) {
+                    actualCase = "unexpectedStatus"
+                    actualCode = status.code
+                } catch {
+                    Issue.record("The event source threw \(error)")
+                }
+
+                #expect(actualCase == expectedCase)
+                #expect(actualCode == expectedCode)
             }
         }
     }

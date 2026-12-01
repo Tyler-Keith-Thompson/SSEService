@@ -240,8 +240,10 @@ extension EventSourceConnection {
     /// - Parameters:
     ///   - request: The request to send, with its last event ID and its modifiers' changes.
     ///   - attempt: How many reconnects in a row this send is, or 0 for the first connection.
-    /// - Throws: ``EventSourceError/unexpectedStatus(_:)`` or ``EventSourceError/unexpectedContentType``
-    ///   for a response that isn't one, and the transport's failure otherwise.
+    /// - Throws: ``EventSourceError/clientError(_:)`` for a 4xx, ``EventSourceError/serverError(_:)``
+    ///   for a 5xx, ``EventSourceError/unexpectedStatus(_:)`` for any other status but 200 OK, or
+    ///   ``EventSourceError/unexpectedContentType`` for a response that isn't an event stream, and
+    ///   the transport's failure otherwise.
     fileprivate func open(_ request: HTTPRequest, attempt: Int) async throws(EventSourceError) -> StreamingResponse.Body.AsyncIterator? {
         logger.debug("Connecting", metadata: request.logMetadata(failure: nil, attempt: attempt))
         let response: StreamingResponse
@@ -254,7 +256,7 @@ extension EventSourceConnection {
             throw error
         }
         guard response.head.status == .ok else {
-            throw .unexpectedStatus(response.head.status)
+            throw EventSourceError(status: response.head, answering: request)
         }
         guard response.head.isEventStream else {
             throw .unexpectedContentType
@@ -330,7 +332,7 @@ extension HTTPRequest {
         metadata["http.request.resend_count"] = "\(attempt)"
         if let failure {
             metadata["error.type"] = "\(failure.type)"
-            if case .unexpectedStatus(let status) = failure {
+            if let status = failure.status {
                 metadata["http.response.status_code"] = "\(status.code)"
             }
         }
@@ -348,9 +350,84 @@ extension HTTPResponse {
         let mediaType = contentType.prefix { $0 != ";" }.trimmingCharacters(in: .whitespaces)
         return mediaType.lowercased() == "text/event-stream"
     }
+
+    /// The response's status, with only the header fields HTTPErrors' `details(receivedAt:)`
+    /// reads: every other field (`Set-Cookie`, a proxy's own) may hold a secret.
+    fileprivate var keepingDetailsFields: HTTPResponse {
+        HTTPResponse(status: status, headerFields: HTTPFields(headerFields.filter { HTTPField.Name.detailsFields.contains($0.name) }))
+    }
+}
+
+extension URL {
+    /// The URL a request was sent to, built from as many of its parts as make one, so a 4xx or 5xx
+    /// always gets HTTPErrors' error, whatever the request held.
+    ///
+    /// - Parameter request: The request as sent, without credentials.
+    fileprivate init(sent request: HTTPRequest) {
+        // HTTPTypes' own `url` joins the scheme, authority and path as the transport sends them.
+        // It's nil for a request missing one of them, which the real transport refuses but a
+        // mocked one answers (`events(for:body:)` takes any HTTPRequest), for a CONNECT, and for
+        // bytes URL can't parse; fewer parts follow, each less likely to fail.
+        if let url = request.url {
+            self = url
+        } else if let scheme = request.scheme, let authority = request.authority, let url = URL(string: "\(scheme)://\(authority)") {
+            self = url
+        } else if let path = request.path, let url = URL(string: path) {
+            // A relative reference: the path alone, all a request with no scheme or authority has.
+            self = url
+        } else {
+            // Can't fail: `init(fileURLWithPath:)` isn't failable and takes any path, and `/` is
+            // absolute, so no working directory (a user's path) is read into the URL.
+            self = URL(fileURLWithPath: "/")
+        }
+    }
+}
+
+extension HTTPField.Name {
+    /// The header fields a 4xx's or 5xx's `details(receivedAt:)` reads, as the RFCs that define
+    /// those statuses name them.
+    fileprivate static let detailsFields: Set<HTTPField.Name> = [
+        WWWAuthenticate.fieldName, ProxyAuthenticate.fieldName, RetryAfter.fieldName,
+        Allow.fieldName, ContentRange.fieldName, Upgrade.fieldName,
+    ]
 }
 
 extension EventSourceError {
+    /// The error for a response whose status isn't 200 OK: HTTPErrors' own for a 4xx or 5xx,
+    /// holding only what may be shown (see ``EventSourceError``), and the bare status otherwise.
+    ///
+    /// - Parameters:
+    ///   - response: The response's head.
+    ///   - request: The request it answers, as sent.
+    fileprivate init(status response: HTTPResponse, answering request: HTTPRequest) {
+        let request = request.withoutCredentials
+        let url = URL(sent: request)
+        do {
+            switch response.status.kind {
+            case .clientError:
+                self = try .clientError(HTTPClientError(request: request, response: response.keepingDetailsFields, data: Data(), url: url))
+            case .serverError:
+                self = try .serverError(HTTPServerError(request: request, response: response.keepingDetailsFields, data: Data(), url: url))
+            case .informational, .successful, .redirection, .invalid:
+                self = .unexpectedStatus(response.status)
+            }
+        } catch {
+            // Can't happen: each initializer throws only for a status outside its class, and the
+            // switch picked the class. The bare status is still a true answer, so no trap.
+            self = .unexpectedStatus(response.status)
+        }
+    }
+
+    /// The response's status, for a failure that carries one.
+    fileprivate var status: HTTPResponse.Status? {
+        switch self {
+        case .clientError(let error): error.status
+        case .serverError(let error): error.status
+        case .unexpectedStatus(let status): status
+        case .unexpectedContentType, .connectionFailed, .timedOut, .invalidRequest, .tooManyRedirects, .invalidResponse, .requestModificationFailed, .undecodableData, .lineTooLong: nil
+        }
+    }
+
     /// Whether the failure may pass, so the event source reconnects: a connection that couldn't be
     /// opened, dropped or timed out, or a response that isn't valid HTTP, all of which the WHATWG
     /// HTML standard's fetch reports as a network error, after which an event source reestablishes
@@ -361,7 +438,7 @@ extension EventSourceError {
     fileprivate var isTransient: Bool {
         switch self {
         case .connectionFailed, .timedOut, .invalidResponse: true
-        case .unexpectedStatus, .unexpectedContentType, .invalidRequest, .tooManyRedirects, .requestModificationFailed, .undecodableData, .lineTooLong: false
+        case .clientError, .serverError, .unexpectedStatus, .unexpectedContentType, .invalidRequest, .tooManyRedirects, .requestModificationFailed, .undecodableData, .lineTooLong: false
         }
     }
 
@@ -369,6 +446,8 @@ extension EventSourceError {
     /// server, so only its code is logged, under its own key.
     fileprivate var type: String {
         switch self {
+        case .clientError: "clientError"
+        case .serverError: "serverError"
         case .unexpectedStatus: "unexpectedStatus"
         case .unexpectedContentType: "unexpectedContentType"
         case .connectionFailed: "connectionFailed"
