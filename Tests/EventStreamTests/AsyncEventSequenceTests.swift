@@ -182,6 +182,59 @@ struct AsyncEventSequenceTests {
         #expect(actual == nil)
     }
 
+    @Test("Blocks with no data still set the last event ID and reconnection time, readable after the end")
+    func dataLessBlocksSetIDAndRetry() async {
+        let (base, continuation) = AsyncStream<[UInt8]>.makeStream()
+        let chunk = Array("id: 7\n\nretry: 3000\n\n".utf8)
+        let expectedEvents: [Event] = []
+        let expectedLastEventID = "7"
+        let expectedReconnectionTime: Duration? = .seconds(3)
+        var iterator = base.events.makeAsyncIterator()
+        continuation.yield(chunk)
+        continuation.finish()
+
+        var actualEvents: [Event] = []
+        while let event = await iterator.next() {
+            actualEvents.append(event)
+        }
+
+        #expect(actualEvents == expectedEvents)
+        #expect(iterator.lastEventID == expectedLastEventID)
+        #expect(iterator.reconnectionTime == expectedReconnectionTime)
+    }
+
+    @Test("The last event ID and reconnection time update once their chunk is read, while the base stays open")
+    func idAndRetryUpdateWhileOpen() async {
+        let (base, continuation) = AsyncStream<[UInt8]>.makeStream()
+        let chunk = Array("data: a\n\nid: 7\nretry: 3000\n\n".utf8)
+        let expectedEvent = Event(data: "a")
+        let expectedLastEventID = "7"
+        let expectedReconnectionTime: Duration? = .seconds(3)
+        var iterator = base.events.makeAsyncIterator()
+        continuation.yield(chunk)
+
+        let actual = await iterator.next()
+
+        #expect(actual == expectedEvent)
+        #expect(iterator.lastEventID == expectedLastEventID)
+        #expect(iterator.reconnectionTime == expectedReconnectionTime)
+        continuation.finish()
+    }
+
+    @Test("Before any chunk is read, the last event ID is empty and the reconnection time nil")
+    func idAndRetryStartUnset() {
+        let (base, continuation) = AsyncStream<[UInt8]>.makeStream()
+        let expectedLastEventID = ""
+        let iterator = base.events.makeAsyncIterator()
+
+        let actualLastEventID = iterator.lastEventID
+        let actualReconnectionTime = iterator.reconnectionTime
+
+        #expect(actualLastEventID == expectedLastEventID)
+        #expect(actualReconnectionTime == nil)
+        continuation.finish()
+    }
+
     @Test("The sequence is Sendable when its base is")
     func sendable() {
         let (base, continuation) = AsyncStream<[UInt8]>.makeStream()

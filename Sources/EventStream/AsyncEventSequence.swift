@@ -37,6 +37,21 @@ public struct AsyncEventSequence<Base: AsyncSequence>: AsyncSequence where Base.
         /// and each `next()` returns one.
         private var pending = [Event]().makeIterator()
 
+        /// The stream's last event ID: the value of the most recent `id:` field before a blank
+        /// line, or empty when the stream has set none. A reconnect sends it in `Last-Event-ID`.
+        ///
+        /// It updates as soon as the chunk holding the blank line is read, so it can run ahead of
+        /// the events returned so far, and it is set by blocks with no `data:` that never become
+        /// events. It stays readable after the stream ends or throws.
+        public var lastEventID: String { parser.lastEventID }
+
+        /// The stream's reconnection time, from the most recent valid `retry:` field, or `nil`
+        /// when the stream has set none.
+        ///
+        /// It updates as soon as the chunk holding the field is read, so it can run ahead of the
+        /// events returned so far. It stays readable after the stream ends or throws.
+        public var reconnectionTime: Duration? { parser.reconnectionTime }
+
         fileprivate init(base: Base.AsyncIterator) {
             self.base = base
         }
