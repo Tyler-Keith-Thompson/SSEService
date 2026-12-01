@@ -75,8 +75,10 @@ struct ParserModel {
             case Array("data".unicodeScalars): data += value + "\n"
             case Array("id".unicodeScalars): if !value.unicodeScalars.contains("\0") { idBuffer = value }
             case Array("retry".unicodeScalars):
-                if !value.isEmpty, value.unicodeScalars.allSatisfy({ ("0" ... "9").contains($0) }), let milliseconds = Int64(value) {
-                    retry = .milliseconds(milliseconds)
+                // Every all-digits value is a reconnection time (§9.2.6); the only one Int64(_:)
+                // rejects is one too large, which saturates.
+                if !value.isEmpty, value.unicodeScalars.allSatisfy({ ("0" ... "9").contains($0) }) {
+                    retry = .milliseconds(Int64(value) ?? .max)
                     reconnectionTime = retry
                 }
             default: break

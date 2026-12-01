@@ -187,6 +187,8 @@ extension UInt8 {
     fileprivate static let carriageReturn: UInt8 = 0x0D
     fileprivate static let space: UInt8 = 0x20
     fileprivate static let colon: UInt8 = 0x3A
+    /// The ASCII digit zero.
+    fileprivate static let zero: UInt8 = 0x30
     /// U+FEFF in UTF-8.
     fileprivate static let byteOrderMark: [UInt8] = [0xEF, 0xBB, 0xBF]
 
@@ -195,10 +197,19 @@ extension UInt8 {
 }
 
 extension Collection<UInt8> {
-    /// The value of a `retry:` field: ASCII digits read in base ten, or `nil` when it is empty,
-    /// holds anything else, or exceeds `Int64`.
+    /// The value of a `retry:` field: ASCII digits read in base ten, clamped to `Int64.max`, or
+    /// `nil` when it is empty or holds anything else.
+    ///
+    /// - Complexity: O(*n*) in the value's bytes.
     fileprivate var milliseconds: Int64? {
         guard !isEmpty, allSatisfy(\.isASCIIDigit) else { return nil }
-        return Int64(String(decoding: self, as: UTF8.self))
+        // WHATWG HTML §9.2.6 makes any all-digits value the reconnection time and sets no upper
+        // bound, so a value too large for Int64 saturates rather than being ignored. Once the
+        // total saturates, every later digit overflows again and it stays at the maximum.
+        return reduce(Int64.zero) { total, digit in
+            let (shifted, shiftOverflowed) = total.multipliedReportingOverflow(by: 10)
+            let (sum, sumOverflowed) = shifted.addingReportingOverflow(Int64(digit - .zero))
+            return shiftOverflowed || sumOverflowed ? .max : sum
+        }
     }
 }

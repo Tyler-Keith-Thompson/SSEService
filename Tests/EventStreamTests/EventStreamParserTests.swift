@@ -141,16 +141,61 @@ struct EventStreamParserTests {
         #expect(sut.reconnectionTime == expectedReconnectionTime)
     }
 
-    @Test("A retry too large for Int64 is ignored")
-    func retryOverflow() {
-        let input = Array("retry: 99999999999999999999\ndata: a\n\n".utf8)
-        let expected = [Event(data: "a")]
+    @Test("A retry too large for Int64 clamps to Int64.max milliseconds, replacing the previous time")
+    func retryOverflowClamps() {
+        let input = Array("retry: 3000\n\nretry: 99999999999999999999\ndata: a\n\n".utf8)
+        let expectedRetry: Duration = .milliseconds(Int64.max)
+        let expected = [Event(data: "a", retry: expectedRetry)]
         var sut = EventStreamParser()
 
         let actual = sut.parse(input)
 
         #expect(actual == expected)
-        #expect(sut.reconnectionTime == nil)
+        #expect(sut.reconnectionTime == expectedRetry)
+    }
+
+    @Test("A retry of exactly Int64.max is kept, and one more clamps to it")
+    func retryAtInt64Boundary() {
+        let input = Array("retry: 9223372036854775807\n\nretry: 9223372036854775808\n\n".utf8)
+        let expected: Duration? = .milliseconds(Int64.max)
+        var sut = EventStreamParser()
+
+        _ = sut.parse(input)
+
+        #expect(sut.reconnectionTime == expected)
+    }
+
+    @Test("A retry of 1000 digits clamps without trapping")
+    func retryThousandDigits() {
+        let input = Array("retry: \(String(repeating: "9", count: 1000))\n\n".utf8)
+        let expected: Duration? = .milliseconds(Int64.max)
+        var sut = EventStreamParser()
+
+        _ = sut.parse(input)
+
+        #expect(sut.reconnectionTime == expected)
+    }
+
+    @Test("Leading zeros don't count toward a retry's size")
+    func retryLeadingZeros() {
+        let input = Array("retry: \(String(repeating: "0", count: 1000))42\n\n".utf8)
+        let expected: Duration? = .milliseconds(42)
+        var sut = EventStreamParser()
+
+        _ = sut.parse(input)
+
+        #expect(sut.reconnectionTime == expected)
+    }
+
+    @Test("A retry of digits too large for Int64 followed by a non-digit is still ignored")
+    func retryOverflowWithNonDigitIgnored() {
+        let input = Array("retry: 500\n\nretry: 99999999999999999999x\n\n".utf8)
+        let expected: Duration? = .milliseconds(500)
+        var sut = EventStreamParser()
+
+        _ = sut.parse(input)
+
+        #expect(sut.reconnectionTime == expected)
     }
 
     @Test("A retry applies even when its block dispatches no event")

@@ -52,6 +52,24 @@ struct EventStreamParserPropertyTests {
         }
     }
 
+    @Test("A retry of any run of digits is its base-ten value, clamped to Int64.max", .tags(.randomized))
+    func retryDigitRuns() async {
+        // Mostly zeros, so runs with long leading zeros and short values stay common alongside
+        // runs past Int64's 19 digits.
+        let digits: [Character] = ["0", "0", "0", "1", "5", "9"]
+        let run = Gen.element(of: digits).map { $0! }.array(of: 1 ... 40).map { String($0) }
+        await propertyCheck(count: 500, input: run) { run in
+            // The naive reference: Int64(_:) parses every all-digits string except one too large.
+            let expected: Duration? = .milliseconds(Int64(run) ?? .max)
+            let input = Array("retry: \(run)\n\n".utf8)
+            var sut = EventStreamParser()
+
+            _ = sut.parse(input)
+
+            #expect(sut.reconnectionTime == expected)
+        }
+    }
+
     @Test("Parsing never dispatches more events than the stream has blank lines", .tags(.randomized))
     func boundedByBlankLines() async {
         let bytes: [UInt8] = Array("data: x\r\n:id\0retry9".utf8)
