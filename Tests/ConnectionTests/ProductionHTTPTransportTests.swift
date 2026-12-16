@@ -305,8 +305,8 @@ struct ProductionHTTPTransportTests {
 
             sut.cancel()
 
-            // A Task's closure throws `any Error` (a typed-throws closure there crashes Swift 6.4.2's
-            // IRGen), so the cast recovers the type.
+            // `Task.value` throws `any Error` even from a typed-throws closure, so the cast recovers
+            // the type. (A typed-throws closure here also crashes Swift 6.4.2's IRGen.)
             var actual: TransportError?
             do {
                 try await sut.value
@@ -332,8 +332,8 @@ struct ProductionHTTPTransportTests {
                 return try await transport.send(request, body: nil)
             }
 
-            // A Task's closure throws `any Error` (a typed-throws closure there crashes Swift 6.4.2's
-            // IRGen), so the cast recovers the type.
+            // `Task.value` throws `any Error` even from a typed-throws closure, so the cast recovers
+            // the type. (A typed-throws closure here also crashes Swift 6.4.2's IRGen.)
             var actual: TransportError?
             do {
                 _ = try await sut.value
